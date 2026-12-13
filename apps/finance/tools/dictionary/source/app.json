@@ -96,7 +96,7 @@
   "wp",
   "wst"
  ],
- "text_keep": [
+ "text_keep": ["gr.sales", "gr.purchases", "gr.receivables", "gr.payables", 
   "bg.end",
   "bg.no_end",
   "bg.notice",

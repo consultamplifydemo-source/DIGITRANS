@@ -33,7 +33,7 @@ var CAPS_NAMES_ = [
   'reason', 'cancel_reason', 'reopen_reason', 'status_reason', 'switch_reason',
   'returned_reason', 'waiver_reason',
   'bounce_reason', 'return_reason', 'unlock_reason',
-  'end_reason', 'undo_reason', 'close_reason',
+  'end_reason', 'undo_reason', 'close_reason', 'tune_reason',   // Drop 25: why DigiTrans tuned a dashboard default
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
@@ -44,7 +44,7 @@ var CAPS_KEEP_ = {
     'measure', 'split', 'split_key', 'segment', 'section', 'promise_status',
     'session_ref', 'tx_ref', 'ref_table', 'line_key', 'observed',
     'approval_fields', 'pattern', 'common_control',
-    'unit'],
+    'unit', 'widget_id', 'default_roles'],   // Drop 25: a dashboard widget's id and the role codes it starts on for
   // codes and document numbers people copy from paper, kept exactly
   codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no', 'challan_no',
     'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'serial_no', 'instrument_no', 'cheque_no',

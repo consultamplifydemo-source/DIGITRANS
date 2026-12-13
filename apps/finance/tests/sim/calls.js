@@ -99,6 +99,7 @@ const GLOBALS = new Set(['Drive', 'XLSX', 'module', 'require', 'process', 'Sessi
 const GUARD_OK = {
   DT_HIST_SCAN_MS_: 'test hook the simulator sets (History.gs scan budget)',
   DT_HIST_BUDGET_MS_: 'test hook the simulator sets (History.gs time budget)',
+  DT_DASH_BUDGET_MS_: 'test hook the simulator sets (Dashboards.gs time budget, Drop 25)',
   DT_SIM_: 'set by the simulator, so scenarios run there (Scenario.gs)',
   dtHelpPack_: 'written by tools/build.js into the built tree only (unpacks the Help data)'
 };

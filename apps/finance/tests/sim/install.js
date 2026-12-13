@@ -78,7 +78,8 @@ if (ok) {
 // run time is found by its tail ('ledger.' + 'loan_interest', kind + '.interest_pct')
 const SRC = path.join(__dirname, '../../src');
 const code = fs.readdirSync(SRC).filter(f => /\.gs$/.test(f) && !/^(Seed|Admin|Util|Dictionary|Countries|Help\w*|Glossary\w*)\.gs$/.test(f)).map(f => fs.readFileSync(path.join(SRC, f), 'utf8')).join('\n');
-const NOT_READ = { 'ledger.accrued': 'the accrued-expenses ledger of month end (Drop 10.8): the full system seeds it and reads it nowhere either; vouchers post to it' };
+const NOT_READ = { 'ledger.accrued': 'the accrued-expenses ledger of month end (Drop 10.8): the full system seeds it and reads it nowhere either; vouchers post to it',
+  'home.grouping': 'retired by Drop 25.1 (Home always shows departments): still seeded, as the full system does, and kept off the Settings page (SETTING_HIDDEN_)' };
 const unread = setKeys.filter(k => { const tail = k.slice(k.indexOf('.') + 1); return !NOT_READ[k] && code.indexOf("'" + k + "'") < 0 && code.indexOf('"' + k + '"') < 0 && code.indexOf("'" + tail + "'") < 0 && code.indexOf("'." + tail + "'") < 0; });
 check('every setting seeded is read by the app\'s code', unread.length === 0, unread);
 const ASIS = ['parties.strict_ids', 'parties.verify_checklist', 'credit.check', 'cash.receipt_limit'];

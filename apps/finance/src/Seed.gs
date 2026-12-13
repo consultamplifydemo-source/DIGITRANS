@@ -283,6 +283,18 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 5. Typed text starts with a capital; old rows brought in step (Caps.gs)
   if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+
+  // 6. Drop 25 (main's step 67): dashboard widget defaults for every company
+  //    a row per widget per company from the registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other companies
+  //    are also topped up by dtGroupTopUp_; both seed from the registry, never from another company's tuning.
+  if (typeof dtDashSeed_ === 'function' && colsBy['cfg.dashboard_widget']) {
+    var dwRows = tab('cfg', 'dashboard_widget').rows;
+    tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (c) {
+      var dwUpd = 0;
+      dtDashSeed_(c.id, dwRows, function (rs) { add('cfg', 'dashboard_widget', rs); }, function (r, ch) { upd('cfg', 'dashboard_widget', r, ch); dwUpd++; });
+      if (dwUpd) log.push('Dashboard defaults brought in step: ' + dwUpd);
+    });
+  }
 }
 
 /** Ledger groups: [name, parent, nature, sort order, Schedule III line]. The first install's chart; Indirect income (Drop 6),
