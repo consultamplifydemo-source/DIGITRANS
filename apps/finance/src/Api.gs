@@ -435,49 +435,49 @@ function uiBundleFor_(lang, have) {
 }
 
 /** Drop 25: the handler of an action, from every module's action map (api() and the dashboards both find it here). */
-function dtActionSpec_(action) {
+function dtActionSpec_(action) {   // each file's list only when it is loaded (the simulator loads a part of them in some tests), as main does
   return ACTIONS[action] ||
-    MASTER_ACTIONS[action] ||
-    COMMON_ACTIONS[action] ||
-    SALES_ACTIONS[action] ||
-    CREDIT_ACTIONS[action] ||
-    RECEIVABLE_ACTIONS[action] ||
-    REFUND_ACTIONS[action] ||
-    CREDIT_GROUP_ACTIONS[action] ||
-    ACCOUNTS_ACTIONS[action] ||
-    BOOKS_ACTIONS[action] ||
-    FINALS_ACTIONS[action] ||
-    BANKING_ACTIONS[action] ||
-    GST_ACTIONS[action] ||
-    TDS_ACTIONS[action] ||
-    FA_ACTIONS[action] ||
-    PERIOD_ACTIONS[action] ||
-    AUDIT_ACTIONS[action] ||
-    BUDGET_ACTIONS[action] ||
-    BORROWING_ACTIONS[action] ||
-    INVESTMENT_ACTIONS[action] ||
-    CONSOL_ACTIONS[action] ||
-    MIS_ACTIONS[action] ||
-    MSME_ACTIONS[action] ||
-    RECORDS_ACTIONS[action] ||
-    INDUSTRY_ACTIONS[action] ||
-    PDF_ACTIONS[action] ||
-    REGISTER_ACTIONS[action] ||
-    ADMIN_ACTIONS[action] ||
-    ARCHIVE_ACTIONS[action] ||
-    ORG_ACTIONS[action] ||
-    IMPORT_ACTIONS[action] ||
-    DOC_ACTIONS[action] ||
-    DOC_EXPIRY_ACTIONS[action] ||
-    VERIFY_ACTIONS[action] ||
-    HELP_ACTIONS[action] ||
-    ROLE_ACTIONS[action] ||
-    GROUP_ACTIONS[action] ||
-    COPY_ACTIONS[action] ||
-    RESET_ACTIONS[action] ||
-    ASIDE_ACTIONS[action] ||
-    DASH_ACTIONS[action] ||   // Drop 25: department dashboards
-    HISTORY_ACTIONS[action];
+    (typeof MASTER_ACTIONS !== 'undefined' && MASTER_ACTIONS[action]) ||
+    (typeof COMMON_ACTIONS !== 'undefined' && COMMON_ACTIONS[action]) ||
+    (typeof SALES_ACTIONS !== 'undefined' && SALES_ACTIONS[action]) ||
+    (typeof CREDIT_ACTIONS !== 'undefined' && CREDIT_ACTIONS[action]) ||
+    (typeof RECEIVABLE_ACTIONS !== 'undefined' && RECEIVABLE_ACTIONS[action]) ||
+    (typeof REFUND_ACTIONS !== 'undefined' && REFUND_ACTIONS[action]) ||
+    (typeof CREDIT_GROUP_ACTIONS !== 'undefined' && CREDIT_GROUP_ACTIONS[action]) ||
+    (typeof ACCOUNTS_ACTIONS !== 'undefined' && ACCOUNTS_ACTIONS[action]) ||
+    (typeof BOOKS_ACTIONS !== 'undefined' && BOOKS_ACTIONS[action]) ||
+    (typeof FINALS_ACTIONS !== 'undefined' && FINALS_ACTIONS[action]) ||
+    (typeof BANKING_ACTIONS !== 'undefined' && BANKING_ACTIONS[action]) ||
+    (typeof GST_ACTIONS !== 'undefined' && GST_ACTIONS[action]) ||
+    (typeof TDS_ACTIONS !== 'undefined' && TDS_ACTIONS[action]) ||
+    (typeof FA_ACTIONS !== 'undefined' && FA_ACTIONS[action]) ||
+    (typeof PERIOD_ACTIONS !== 'undefined' && PERIOD_ACTIONS[action]) ||
+    (typeof AUDIT_ACTIONS !== 'undefined' && AUDIT_ACTIONS[action]) ||
+    (typeof BUDGET_ACTIONS !== 'undefined' && BUDGET_ACTIONS[action]) ||
+    (typeof BORROWING_ACTIONS !== 'undefined' && BORROWING_ACTIONS[action]) ||
+    (typeof INVESTMENT_ACTIONS !== 'undefined' && INVESTMENT_ACTIONS[action]) ||
+    (typeof CONSOL_ACTIONS !== 'undefined' && CONSOL_ACTIONS[action]) ||
+    (typeof MIS_ACTIONS !== 'undefined' && MIS_ACTIONS[action]) ||
+    (typeof MSME_ACTIONS !== 'undefined' && MSME_ACTIONS[action]) ||
+    (typeof RECORDS_ACTIONS !== 'undefined' && RECORDS_ACTIONS[action]) ||
+    (typeof INDUSTRY_ACTIONS !== 'undefined' && INDUSTRY_ACTIONS[action]) ||
+    (typeof PDF_ACTIONS !== 'undefined' && PDF_ACTIONS[action]) ||
+    (typeof REGISTER_ACTIONS !== 'undefined' && REGISTER_ACTIONS[action]) ||
+    (typeof ADMIN_ACTIONS !== 'undefined' && ADMIN_ACTIONS[action]) ||
+    (typeof ARCHIVE_ACTIONS !== 'undefined' && ARCHIVE_ACTIONS[action]) ||
+    (typeof ORG_ACTIONS !== 'undefined' && ORG_ACTIONS[action]) ||
+    (typeof IMPORT_ACTIONS !== 'undefined' && IMPORT_ACTIONS[action]) ||
+    (typeof DOC_ACTIONS !== 'undefined' && DOC_ACTIONS[action]) ||
+    (typeof DOC_EXPIRY_ACTIONS !== 'undefined' && DOC_EXPIRY_ACTIONS[action]) ||
+    (typeof VERIFY_ACTIONS !== 'undefined' && VERIFY_ACTIONS[action]) ||
+    (typeof HELP_ACTIONS !== 'undefined' && HELP_ACTIONS[action]) ||
+    (typeof ROLE_ACTIONS !== 'undefined' && ROLE_ACTIONS[action]) ||
+    (typeof GROUP_ACTIONS !== 'undefined' && GROUP_ACTIONS[action]) ||
+    (typeof COPY_ACTIONS !== 'undefined' && COPY_ACTIONS[action]) ||
+    (typeof RESET_ACTIONS !== 'undefined' && RESET_ACTIONS[action]) ||
+    (typeof ASIDE_ACTIONS !== 'undefined' && ASIDE_ACTIONS[action]) ||
+    (typeof DASH_ACTIONS !== 'undefined' && DASH_ACTIONS[action]) ||   // Drop 25: department dashboards
+    (typeof HISTORY_ACTIONS !== 'undefined' && HISTORY_ACTIONS[action]);
 }
 /** Drop 25: the rights an action asks before its handler runs (api() and the dashboards both check them here). The Finance app has no products and parts. */
 function dtActionGuard_(action, spec, user) {
