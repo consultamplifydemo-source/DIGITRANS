@@ -149,6 +149,15 @@ function dtDateBad_(v) {
   if (m && (Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > new Date(Number(m[1]), Number(m[2]), 0).getDate())) return true;
   var y = d.getFullYear(); return y < 1900 || y > 2200;
 }
+/** Lang 9 (full system 3406417, from the Purchase & Stores app's pass 9): a status code inside a server message, in the words the screens use (status.<code>,
+ *  else opt.<code>, else the code with spaces), small first letter (an acronym kept), so a message never shows on_hold or part_delivered. */
+function dtWordOf_(c) {
+  if (c == null || c === '') return '';
+  var w = '';
+  try { var t = {}; Store.all('cfg.ui_text').forEach(function (x) { if (x.key === 'status.' + c || x.key === 'opt.' + c) t[x.key] = x.en; }); w = t['status.' + c] || t['opt.' + c] || ''; } catch (e) { /* no captions yet */ }
+  w = w || String(c).replace(/_/g, ' ');
+  return w.length > 1 && /[A-Z]/.test(w.charAt(1)) ? w : w.charAt(0).toLowerCase() + w.slice(1);
+}
 /** Pass 4: a code a request names, shown back in a message only when it is plain text. */
 function dtShown_(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).slice(0, 40) : ''; }
 

@@ -407,7 +407,7 @@ function apiQuoteRevise_(p, user) {
 function apiQuoteClose_(p, user) {
   var q = dtQuoteOf_(p.id, user), errs = [], from = { lost: ['approved', 'quote_sent', 'expired'], cancelled: ['draft', 'approved'], draft: ['awaiting_approval'] }[p.as];
   if (!from) throw new DtError('invalid', 'invalid', [{ field: 'as', message: 'msg.required' }]);
-  if (from.indexOf(q.status) < 0) throw new DtError('invalid', 'This quotation is already ' + q.status.replace('_', ' '));
+  if (from.indexOf(q.status) < 0) throw new DtError('invalid', 'This quotation is already ' + dtWordOf_(q.status));
   if (p.as === 'lost' && CRM_LOST_.indexOf(p.reason) < 0) errs.push({ field: 'reason', message: 'Say why' });
   if (p.as === 'lost' && p.reason === 'other' && !String(p.note || '').trim()) errs.push({ field: 'note', message: 'Say why' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
