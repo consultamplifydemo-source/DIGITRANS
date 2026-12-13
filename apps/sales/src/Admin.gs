@@ -24,6 +24,7 @@ var ACCESS_RESERVED = ['cfg.module_switch.switch'];
 function dtTarget_(p, user) {
   var u = Store.get('mdm.user', p.userId); if (!u) throw new DtError('not_found', 'Not found');
   if (dtBool_(u.is_protected)) throw new DtError('no_access', 'msg.no_access');
+  if (!dtMayManageUser_(user, u)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin changes their access');   // roles pass 5
   if (u.id === user.id) throw new DtError('sod', 'You cannot change your own access: ask another administrator');
   return u;
 }
