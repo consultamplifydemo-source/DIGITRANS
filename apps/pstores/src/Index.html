@@ -4540,6 +4540,7 @@ function dashDeptOf(arg) {
   var t = Object.keys(DASH_TILE_).filter(function (k) { return DASH_TILE_[k] === arg; })[0];   // an old link names the dashboard's tile
   if (t) return t;
   if (DASH_DEPT_LIST_.indexOf(arg) >= 0) return arg;
+  if (typeof arg === 'string' && arg) return arg;   // pstores: a department this app has not (ops, mgmt, sales, hr from a full-system link) is not one of the person's, so Home
   if (S.dashDept) return S.dashDept;
   var kept = ''; try { kept = sessionStorage.getItem('dt_dash') || ''; } catch (e) {}   // a refresh after Back from a card's screen keeps the dashboard
   return DASH_DEPT_LIST_.indexOf(kept) >= 0 ? kept : 'purchase';

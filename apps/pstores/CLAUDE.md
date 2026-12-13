@@ -31,9 +31,9 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - **Not here:** customers and sales, HR and payroll, EXIM, finance screens (chart, vouchers, books, GST and TDS returns, bank
   reconciliation, fixed assets, budgets, year end), production, industry modules, tasks and messages, group companies and trading.
 
-## The dictionary is a strict subset of dd-3.04
-- `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
-  kept (150 tables, 3,165 columns; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
+## The dictionary is a strict subset of dd-3.08
+- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
+  kept (152 tables; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
   `app.reports_purchase`, `app.reports_stores`, `app.reports_checks`, `app.not_checked`, `app.cs_record_bill`, `app.award_early`, and from pass 9 the page's own labels and messages that were written in English: `app.name_on_bills`, `app.cin_reg`, `app.district`, `app.idle_minutes`, `app.contrast_*`, `app.min`, `app.max`, `app.mod_*`, `app.needs`, `app.reset_pin*`, `app.pin_*`, `app.features`, `app.give_own`, `app.wait_verify` and others); the cutter refuses any other key.
@@ -46,7 +46,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   standard library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and
   `EXTRACT.md`. Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` for a
   renamed or dropped column of a tab holding data, run the tests, deploy, run `setupAll()`.
-- **Version:** `pstores-1.2` (12 Dec 2026, pass 9: 28 `app.` captions for labels the page wrote in English; 1.1 was pass 8's `app.award_early`), raised once dtstores was installed in the demo
+- **Version:** `pstores-1.3` (13 Dec 2026: cut from dd-3.08; the dashboards' tables `mdm.user_widget`, `cfg.dashboard_widget`, their rights and captions; the Lang 9 `app.` captions now come from the full dictionary, so `captions.json` keeps six; 1.2 was pass 9's 28 `app.` captions, 1.1 pass 8's `app.award_early`), raised once dtstores was installed in the demo
   account with 1.0; run `setupAll()` after deploying. Raise it with every later change of the dictionary.
 
 ## Code differences from the full system
@@ -87,11 +87,17 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   **YearsAside.gs** keeps only the reading side. **Books.gs** keeps vendor statements. **Registers.gs** keeps purchase, checks
   and stores registers. **Import.gs** has ten kinds. **Seed.gs** seeds only what these modules use (155 settings, 31 ledgers,
   25 number series, 7 approval types) and has one idempotent upgrade routine; no old migrations.
-- **Pages:** `Index.html` is 857 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help (68 topics,
+- **Pages:** `Index.html` is 857 KB against 2.1 MB, cut by `tools/apps/pagecut.js` from `tools/pages-drop.txt`; Help (69 topics with Dashboards,
   11 flowcharts, glossary) by `tools/apps/helpcut.js`; the item form has no selling price, MRP, lowest price or sales unit; the
   Company page has the Bank and cash accounts card (moved from the chart of accounts); `Portal.html` serves only the vendor
   and registration pages.
-- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.2`.
+- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.3`.
+- **Drops 24.5, 25 and 25.1 (13 Dec 2026, ported from the full system):** lists kept on the device (`CACHE_READS_` without
+  `orders.get` and `cq.get`); `Dashboards.gs` keeps the 16 widgets whose screen action is here (Purchase 7, Stores 7, Accounts:
+  `acc_payable`, `acc_held_bills`), departments `purchase`, `stores`, `accounts` only (`DASH_DEPTS_`), no Management (the owner
+  starts on Purchase and Stores); Home shows departments that open on their dashboards (no `ops` or `mgmt` group); seed step 6
+  seeds `cfg.dashboard_widget`. Left out with the screens they summarise: Sales, HR, Production and operations, Management, and
+  Accounts' cash, receivables, tax due, profit and bank matching.
 
 ## Install
 No system exists yet. For the first one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and
