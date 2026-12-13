@@ -120,4 +120,16 @@ const today = dtYmd_(dtDay_()), S = {};
   check('jobs: setupAll voids the cached copies and renews the change marks at its end', c.get(Store._tk('cfg.ui_text') + ':n') === '0' && c.get(Store._vk('cfg.ui_text')) !== mark, [c.get(Store._tk('cfg.ui_text') + ':n'), mark]);
 }
 
+// ================================================================ 3406417 Lang 9: statuses in words, captions in three languages, phone wrapping
+{
+  check('lang 9: dtWordOf_ names a status in the screens\' words', typeof dtWordOf_ === 'function' && dtWordOf_('part_settled') !== 'part_settled' && !/_/.test(dtWordOf_('part_settled')) && dtWordOf_('on_hold') === 'on hold' && dtWordOf_('') === '');
+  const raw = [];
+  fs.readdirSync(path.join(__dirname, '../../src')).filter(x => /\.gs$/.test(x)).forEach(x => fs.readFileSync(path.join(__dirname, '../../src', x), 'utf8').split('\n').forEach((l, i) => { if (/DtError\([^;]*' \+ [a-zA-Z.]*\.status\b/.test(l) && !/dtWordOf_/.test(l)) raw.push(x + ':' + (i + 1)); }));
+  check('lang 9: no server message names a status as stored', raw.length === 0, raw);
+  const hi = uiBundle_('hi').text, ml = uiBundle_('ml').text;
+  check('lang 9: the Company, Modules, Users and Access labels are captions in Hindi and Malayalam', ['app.name_on_bills', 'app.cin_reg', 'app.district', 'app.idle_minutes', 'app.mod_platform', 'app.needs', 'app.reset_pin', 'app.give_own', 'app.features'].every(k => hi[k] && ml[k] && hi[k] !== ml[k]), ['app.name_on_bills', 'app.needs'].map(k => [hi[k], ml[k]]));
+  check('lang 9: no English left in those page lines', !/'Sign out after \(minutes idle\)'/.test(page.replace(/T\('app\.idle_minutes', 'Sign out after \(minutes idle\)'\)/g, '')) && !/alert\('One-time PIN for/.test(page) && !/aria-label="Reset PIN"/.test(page) && !/'<span class="muted">Needs '/.test(page));
+  check('lang 9: on a phone a button keeps its words inside its border, titles break at / and -, the screen icon gives way', /\.row\.wrap>\.btn\.grow\{flex:1 1 9em;min-width:min-content\}/.test(page) && /<wbr>/.test(page) && /@media \(max-width:480px\)\{header\.bar>\.ms\{display:none\}\}/.test(page));
+}
+
 done();

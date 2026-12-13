@@ -133,7 +133,7 @@ function apiPeLock_(p, user) {
 }
 function apiPeUnlock_(p, user) {
   var why = dtPeWhy_(p), l = Store.get('fin.period_lock', p.id); if (!l || l.company_id !== user.companyId || l.deleted_at) throw new DtError('not_found', 'Not found');
-  var y = Store.get('mdm.fiscal_year', l.fiscal_year_id); if (y.status !== 'open') throw new DtError('invalid', 'The year ' + y.name + ' is ' + y.status);
+  var y = Store.get('mdm.fiscal_year', l.fiscal_year_id); if (y.status !== 'open') throw new DtError('invalid', 'The year ' + y.name + ' is ' + dtWordOf_(y.status));
   Tx.run('period_unlock', user, function (tx) { tx.update('fin.period_lock', l.id, { unlock_reason: why, deleted_at: new Date() }, p.version); tx.log('fin.period_lock', l.id, 'update', 'Opened again: ' + why); });
   return apiPeGet_({ year: dtYmd_(y.start_date) }, user);
 }
@@ -280,7 +280,7 @@ function dtPeYear_(user, id) { var y = Store.get('mdm.fiscal_year', id); if (!y 
 function dtPeMust_(user, y) { var m = dtPeYearChecks_(user, y).filter(function (c) { return c.must && !c.done; }); if (m.length) throw new DtError('invalid', 'Still to do: ' + m.map(function (c) { return dtPeWord_(c.key); }).join(', ')); }
 function dtPeWord_(k) { return { c_over: 'the year is not over', c_prev: 'the year before is not closed', c_balance: 'the books do not balance', c_vouchers: 'vouchers not posted', c_assets: 'fixed assets waiting to be posted', c_loans: 'loan entries waiting to be posted', c_invest: 'investment entries waiting to be posted', c_nrv: 'the closing stock check waits to be posted' }[k] || k; }
 function apiPeYearLock_(p, user) {
-  var y = dtPeYear_(user, p.id); if (y.status !== 'open') throw new DtError('invalid', 'The year ' + y.name + ' is ' + y.status); dtPeMust_(user, y);
+  var y = dtPeYear_(user, p.id); if (y.status !== 'open') throw new DtError('invalid', 'The year ' + y.name + ' is ' + dtWordOf_(y.status)); dtPeMust_(user, y);
   Tx.run('year_lock', user, function (tx) {
     tx.update('mdm.fiscal_year', y.id, { status: 'locked', locked_by: user.id, locked_at: new Date() }, p.version); tx.log('mdm.fiscal_year', y.id, 'commit', y.name + ' locked for closing');
     dtUsersWith_(user, 'mdm.fiscal_year.close').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'The year ' + y.name + ' waits to be closed', 'periodEnd'); });
@@ -288,7 +288,7 @@ function apiPeYearLock_(p, user) {
   return apiPeYears_({}, user);
 }
 function apiPeYearUnlock_(p, user) {
-  var y = dtPeYear_(user, p.id), why = dtPeWhy_(p); if (y.status !== 'locked') throw new DtError('invalid', 'The year ' + y.name + ' is ' + y.status);
+  var y = dtPeYear_(user, p.id), why = dtPeWhy_(p); if (y.status !== 'locked') throw new DtError('invalid', 'The year ' + y.name + ' is ' + dtWordOf_(y.status));
   Tx.run('year_unlock', user, function (tx) { tx.update('mdm.fiscal_year', y.id, { status: 'open', locked_by: '', locked_at: '' }, p.version); tx.log('mdm.fiscal_year', y.id, 'update', 'Lock taken off: ' + why); });
   return apiPeYears_({}, user);
 }
