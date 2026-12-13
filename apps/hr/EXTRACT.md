@@ -1,8 +1,8 @@
-# HR app (hr): extract from dd-3.04
+# HR app (hr): extract from dd-3.08
 
-For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 102 tables and 2105 columns. **Columns dropped from kept tables:** 25. **Tables left out:** 260.
+**In the extract:** 104 tables and 2137 columns. **Columns dropped from kept tables:** 25. **Tables left out:** 260.
 
 Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 
@@ -20,7 +20,7 @@ Modules: CORE, C1, C2, C5, C7, C8, C12, PRF, TRN, WFP, FBK.
 10. **Named by the kept code:** tables the files that stay (Task 3) read or write; `calls.js` checks that every table the kept code names is in this dictionary, or that its use is guarded by `Store.leftOut` or `Config.has`.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -70,6 +70,8 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_role | User role | C12 | 14 |
 | mdm.user_permission | User permission override | C12 | 14 |
 | mdm.user_module | Module hidden for a person | C12 | 14 |
+| mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
+| cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 25 |
 | mdm.position | Position | CORE | 20 |
 | mdm.work_site | Work site | CORE | 25 |
@@ -158,7 +160,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | hr.statutory_filing | Statutory filing | C8 | 16 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (43 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (20 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
@@ -182,29 +184,6 @@ The one exception to "nothing new is added": app captions, key group `app.` (43 
 | app.run_kind | Kind of run |
 | app.rec_funnel | Reached the stage |
 | app.rec_closed | Closed |
-| app.name_on_bills | Name on bills |
-| app.cin_reg | CIN / LLPIN / firm registration |
-| app.cin | CIN / LLPIN |
-| app.district | District |
-| app.idle_minutes | Sign out after (minutes idle) |
-| app.contrast_white | White text on the main colour, contrast |
-| app.contrast_dark | Dark text on the main colour, contrast |
-| app.contrast_hard | hard to read; pick a darker or lighter colour |
-| app.mod_readonly | These stay read-only until the module is switched back on: |
-| app.reset_pin | New one-time PIN |
-| app.reset_pin_q | Give this user a new one-time PIN? |
-| app.pin_for | One-time PIN for |
-| app.pin_private | Give it to them privately. |
-| app.pin_change | They must change it at first sign-in. |
-| app.no_logo_colours | No strong colours found in the logo |
-| app.png_jpg | Use a PNG or JPG picture |
-| app.soon | This screen arrives in the next code drop. |
-| app.features | features |
-| app.mod_platform | Platform |
-| app.mod_system | Systems |
-| app.mod_profile | Industry modules |
-| app.needs | Needs |
-| app.give_own | You can only give what you can do yourself |
 
 ## Tables left out (260)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

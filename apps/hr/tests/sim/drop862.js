@@ -26,7 +26,7 @@ const mk = (name, login, roles) => { const r = ok(api('users.save', { name, logi
 const hrB = mk('Bina HR', 'bina@spices.in', ['HR_MGR']), accB = mk('Babu Accounts', 'babu@spices.in', ['ACC_MGR']), ownerB = mk('Bose Owner', 'bose@spices.in', ['OWNER']);
 ok(api('company.switch', { id: A.id }, dt), 'dt to A');
 check('dictionary dd-1.28: a transfer kind with what moves, the employee\'s record before and service from',
-  DT.DD_VERSION === 'hr-1.1' && ['to_company_id', 'carry_service', 'carry_leave', 'carry_loans', 'carried', 'joined_employee_id', 'taken_over_at'].every(c => Config.table('hr.separation').cols.some(x => x.n === c)) &&
+  DT.DD_VERSION === 'hr-1.2' && ['to_company_id', 'carry_service', 'carry_leave', 'carry_loans', 'carried', 'joined_employee_id', 'taken_over_at'].every(c => Config.table('hr.separation').cols.some(x => x.n === c)) &&
   ['previous_employee_id', 'service_from'].every(c => Config.table('mdm.employee').cols.some(x => x.n === c)));
 check('ledgers for amounts due from and to group companies and for gratuity taken over, in both companies (the top-up)', ['ledger.group_receivable', 'ledger.group_payable', 'ledger.gratuity_provision'].every(k => Config.setting(A.id, k, '') && Config.setting(B.id, k, '') && Config.setting(A.id, k) !== Config.setting(B.id, k)));
 check('the transfer letter template is there', across(() => Store.find('mdm.message_template', t => t.code === 'TRANSFER_LETTER')).length >= 1);
