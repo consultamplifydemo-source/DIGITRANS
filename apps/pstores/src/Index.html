@@ -1064,6 +1064,10 @@ function bankSave() {
 }
 function bkLoad() { quietCall('banks.list', {}, function (d) { S.bk = d; bkDraw(); }); }
 function bkDraw() { var e = $('#co_banks'); if (e) e.innerHTML = coaBanks(S.bk); }
+/* parity with main 4b614cd: our bank accounts on their own page, opened from Pay vendors and the Payment queue by people who keep them */
+function mayBank() { return mayI('mdm.bank_account.create') || mayI('mdm.bank_account.edit'); }
+function banksBtn() { return mayBank() ? '<div class="row noprint"><button class="btn ghost" style="width:auto" onclick="go(\'banks\')">' + ms('account_balance') + esc(acT('banks', 'Bank and cash accounts')) + '</button></div>' : ''; }
+PAGES.banks = function () { $('#app').innerHTML = bar(acT('banks', 'Bank and cash accounts'), 'account_balance', true) + '<main><div id="co_banks"></div></main>'; S.bk = null; bkLoad(); };
 PAGES.company = function () { S.bk = null; bkLoad(); call('company.get', {}, function (c) { S.co = c; drawCompany(); }); };   /* both asked at once: one round */
 function drawCompany() {
   var c = S.co;
@@ -2444,7 +2448,7 @@ PAGES.poView = function () {
       '<div><b>' + esc(o.vendor) + '</b><br><span class="muted">' + esc([o.vendorAddr.address_line1, o.vendorAddr.city].filter(Boolean).join(', ')) + (o.vendorGstin ? ' · GSTIN ' + esc(o.vendorGstin) : '') + '</span></div>' +
       '<table class="bt"><thead><tr><th>' + esc(I('item').caption) + '</th><th>' + esc(T('field.qty', 'Qty')) + '</th><th>' + esc(T('field.rate', 'Rate')) + '</th><th>' + esc(T('field.amount', 'Amount')) + '</th></tr></thead><tbody>' +
         o.lines.map(function (l) { return '<tr><td>' + esc(l.item) + vpPromised(l) + '<br><small>HSN ' + esc(l.hsn || '') + ' · GST ' + l.gst + '%' + (l.accepted || l.rejected ? ' · ' + esc(T('field.accepted', 'Accepted')) + ' ' + l.accepted + (l.rejected ? ', ' + esc(T('field.rejected', 'Rejected')) + ' ' + l.rejected : '') : '') + '</small></td><td>' + l.qty + ' ' + esc(l.uom) + (l.factor && l.factor !== 1 ? '<br><small>= ' + r4(l.qty * l.factor) + ' ' + esc(l.base) + '</small>' : '') + '</td><td>' + (l.net == null ? '—' : o.currency ? esc(fxMoney(o.currency, l.fxNet)) : money(l.net)) + '</td><td>' + (l.net == null ? '—' : o.currency ? esc(fxMoney(o.currency, r2(l.qty * l.fxNet))) : money(l.amount)) + '</td></tr>'; }).join('') +
-      '</tbody></table>' + (o.currency ? '<div class="sum"><span class="big">' + esc(o.currency) + '</span><span class="big">' + esc(fxMoney(o.currency, o.fxTotal)) + '</span><span>@ ' + o.fxRate + '</span><b>' + money(o.total) + '</b></div>' : sumCard(o.taxable, o.tax, o.total)) +
+      '</tbody></table>' + (o.noRates ? '' : o.currency ? '<div class="sum"><span class="big">' + esc(o.currency) + '</span><span class="big">' + esc(fxMoney(o.currency, o.fxTotal)) + '</span><span>@ ' + o.fxRate + '</span><b>' + money(o.total) + '</b></div>' : sumCard(o.taxable, o.tax, o.total)) +
       (o.term ? '<span class="muted">' + esc(T('field.payment_term', 'Payment term')) + ': ' + esc(o.term) + '</span>' : '') + (o.expected ? '<span class="muted"> · ' + esc(T('field.expected', 'Expected on')) + ' ' + fdate(o.expected) + '</span>' : '') +
     '</div>' +
     (o.track !== 'direct' || o.note ? '<div class="card">' + (o.track !== 'direct' ? '<span>' + trackChip(o.track) + (o.trackReason ? ' <span class="muted">' + esc(o.trackReason) + '</span>' : '') + '</span>' : '') + (o.note ? '<span class="muted">' + esc(o.note) + '</span>' : '') + '</div>' : '') +
@@ -2623,7 +2627,7 @@ function paySoon(x) {
 function drawPay() {
   var d = S.pyd, s = S.py, vend = d.vendors.filter(function (x) { return x.partyId === s.partyId; })[0];
   var banks = d.banks.filter(function (b) { return s.mode === 'cash' ? b.kind === 'cash' : b.kind !== 'cash'; });
-  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + paySoon(d.soon) + (d.vendors.length ? '<div class="card">' +
+  $('#app').innerHTML = bar(I('pay').caption, 'currency_rupee', true) + '<main>' + banksBtn() + paySoon(d.soon) + (d.vendors.length ? '<div class="card">' +
     sel('p_party', T('field.vendor', 'Vendor'), [['', '—']].concat(d.vendors.map(function (x) { return [x.partyId, x.name + ' · ' + T('field.due', 'Due') + ' ' + money(x.due)]; })), s.partyId, 'partyId', ' onchange="keepPy();S.py.partyId=this.value;S.py.ticks=[];drawPay()"') +
     (vend ? '<div class="list">' + vend.bills.map(function (b) {
       var on = s.ticks.indexOf(b.id) >= 0;
@@ -3566,7 +3570,7 @@ function disputeResolve() { call('disputes.resolve', { id: S.dsp.id, version: S.
 PAGES.queue = function () { call('payments.queue', {}, function (d) { S.pq = d; drawQueue(); }); };
 function drawQueue() {
   var d = S.pq;
-  $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main><div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
+  $('#app').innerHTML = bar(T('page.queue', 'Payment queue'), 'pending_actions', true) + '<main>' + banksBtn() + '<div class="card"><div class="row wrap" style="gap:24px"><span><span class="muted">' + esc(T('field.due_now', 'Due now')) + '</span><br><b style="font-size:22px">' + money(d.dueNow) + '</b></span>' +
     '<span><span class="muted">' + esc(T('field.all_open', 'All open')) + '</span><br><b style="font-size:22px">' + money(d.total) + '</b></span></div>' +
     (d.canPay && d.rows.some(function (r) { return !r.held; }) ? '<div class="row wrap noprint"><span class="muted grow" id="pq_sel">' + esc(T('pq.tick_note', 'Tick the bills to pay through the bank, then make the bank file.')) + '</span>' + (d.banks.filter(function (b) { return b.kind !== 'cash'; }).length > 1 ? sel('pq_from', T('field.from', 'From'), d.banks.filter(function (b) { return b.kind !== 'cash'; }).map(function (b) { return [b.id, b.name]; }), '', 'bank_account_id') : '') + '<button class="btn ghost grow" id="pq_file" disabled onclick="pqBankFile()">' + ms('download') + esc(T('pq.bank_file', 'Bank file')) + '</button></div>' : '') + '</div>' +
     (d.rows.length ? d.rows.map(function (r, i) {
