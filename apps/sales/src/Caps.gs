@@ -34,7 +34,7 @@ var CAPS_NAMES_ = [
   // reasons
   'reason', 'cancel_reason', 'reopen_reason', 'status_reason', 'pick_reason', 'switch_reason',
   'returned_reason', 'waiver_reason',
-  'bounce_reason', 'return_reason', 'unlock_reason',
+  'bounce_reason', 'return_reason', 'unlock_reason', 'tune_reason',
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
@@ -45,7 +45,7 @@ var CAPS_KEEP_ = {
     'segment', 'section', 'source',
     'sale_token', 'session_ref', 'tx_ref', 'ref_table', 'line_key', 'observed',
     'approval_fields', 'choices', 'pattern', 'allergens', 'keep_away_from', 'common_control',
-    'unit'],
+    'unit', 'widget_id', 'default_roles'],   // Drop 25: a dashboard widget's id and the role codes it starts on for
   // codes and document numbers people copy from paper, kept exactly
   codes: ['code', 'doc_no', 'document_no', 'invoice_no', 'vendor_bill_no',
     'eway_bill_no', 'ack_no', 'irn', 'signed_qr', 'batch_no', 'lot_no', 'instrument_no',

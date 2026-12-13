@@ -1,8 +1,8 @@
-# Sales app (sales): extract from dd-3.04
+# Sales app (sales): extract from dd-3.08
 
-For review. Source: the DigiTrans dictionary dd-3.04 (362 tables). Every table and column name is exactly as in dd-3.04. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 127 tables and 2519 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 235.
+**In the extract:** 129 tables and 2551 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 235.
 
 Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB, LOY, FRN, PRP.
 
@@ -16,7 +16,7 @@ Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB
 7. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.04 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -133,6 +133,8 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_role | User role | C12 | 14 |
 | mdm.user_permission | User permission override | C12 | 14 |
 | mdm.user_module | Module hidden for a person | C12 | 14 |
+| mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
+| cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 23 |
 | mdm.party | Party | CORE | 30 |
 | mdm.party_address | Party address | CORE | 22 |
@@ -246,10 +248,31 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.maintenance | Maintenance request | PRP | 17 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (0 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (21 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
+| app.agent | Agent |
+| app.agent_note | An agent brings customers and earns commission on their orders. Accounts books and pays it in the Finance app. |
+| app.cm_agents_note | They earn on the orders of the customers they brought (Agent on the customer). Their commission is listed on the month and downloaded for Accounts to book and pay. |
+| app.cm_agents_total | Agents (booked and paid by Accounts) |
+| app.cm_agents_download | Download the agents' commission |
+| app.cm_base | Sales counted |
+| app.cm_own_rate | Of it at own rates |
+| app.no_auto_buy | Alerts only: nothing is bought by itself. Tell Purchase what is needed. |
+| app.cm_total | Total |
+| app.reports | Reports |
+| app.reports_sales | Sales |
+| app.reports_money | Customers and money |
+| app.reports_checks | Checks |
+| app.gstr1_4a | 4A B2B (registered) |
+| app.gstr1_5 | 5 B2C large |
+| app.gstr1_6a | 6A Exports |
+| app.gstr1_7 | 7 B2C (others) |
+| app.gstr1_8 | 8 Nil rated and exempt |
+| app.lead_by_stage | By stage |
+| app.lead_by_source | By how they came |
+| app.gstr1_9b | 9B Credit notes |
 
 ## Tables left out (235)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).

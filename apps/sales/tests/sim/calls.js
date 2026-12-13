@@ -99,6 +99,7 @@ const GLOBALS = new Set(['Drive', 'XLSX', 'module', 'require', 'process', 'Sessi
 const GUARD_OK = {
   DT_HIST_SCAN_MS_: 'test hook the simulator sets (History.gs scan budget)',
   DT_HIST_BUDGET_MS_: 'test hook the simulator sets (History.gs time budget)',
+  DT_DASH_BUDGET_MS_: 'test hook the simulator sets (Dashboards.gs time budget)',
   DT_SIM_: 'set by the simulator, so scenarios run there (Scenario.gs)',
   dtHelpPack_: 'written by tools/build.js into the built tree only (unpacks the Help data)'
 };
@@ -125,8 +126,8 @@ tables.forEach(({ f, name, obj }) => obj.properties.forEach(p => {
 const dict = JSON.parse(fs.readFileSync(path.join(__dirname, 'dictionary.json'), 'utf8')), th = dict.dd_table[0];
 const KEPT = new Set(dict.dd_table.slice(1).map(r => r[th.indexOf('schema')] + '.' + r[th.indexOf('table')]));
 const TABLE_RX = /^(mdm|purchase|sales|fin|hr|ops|wf|cfg|rpt)\.[a-z0-9_]+$/;
-// a string of that shape is a table only when dd-3.04 has the table (purchase.payment_mode is a setting key)
-const full = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'dictionary', 'source', 'dd-3.04.json'), 'utf8')), fh = full.dd_table[0];
+// a string of that shape is a table only when the full dictionary (source/dd-<ver>.json) has the table (purchase.payment_mode is a setting key)
+const full = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'dictionary', 'source', fs.readdirSync(path.join(__dirname, '..', '..', 'tools', 'dictionary', 'source')).filter(n => /^dd-.*\.json$/.test(n)).sort().pop()), 'utf8')), fh = full.dd_table[0];
 const ALL = new Set(full.dd_table.slice(1).map(r => r[fh.indexOf('schema')] + '.' + r[fh.indexOf('table')]));
 // DT_LEFT_OUT (Dictionary.gs) is the list of left-out tables itself, read by Store.leftOut
 const LIST_OK = new Set(['DT_LEFT_OUT']);

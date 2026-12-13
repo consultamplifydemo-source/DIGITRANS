@@ -24,6 +24,7 @@ var ACCESS_RESERVED = ['cfg.module_switch.switch'];
 function dtTarget_(p, user) {
   var u = Store.get('mdm.user', p.userId); if (!u) throw new DtError('not_found', 'Not found');
   if (dtBool_(u.is_protected)) throw new DtError('no_access', 'msg.no_access');
+  if (!dtMayManageUser_(user, u)) throw new DtError('no_access', 'This person holds a role at your level or above: the Super admin changes their access');   // roles pass 5
   if (u.id === user.id) throw new DtError('sod', 'You cannot change your own access: ask another administrator');
   return u;
 }
@@ -47,7 +48,10 @@ function apiAccessGet_(p, user) {
       state: o ? o.effect : 'role', reason: o ? o.reason : '', until: o && o.valid_to ? o.valid_to : '', by: o ? names[o.granted_by] : '', mayGrant: user.can(pm.code) || user.roles.indexOf('CLIENT_SUPER') >= 0 || user.isDigiTrans });
   });
   var roles = Store.all('mdm.role').filter(function (r) { return roleIds.indexOf(r.id) >= 0; }).map(function (r) { return r.name; });
-  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles },
+  // Drop 25: the person's dashboard widgets, for an admin who may set and lock them (same rules as dash.setFor)
+  var widgets = null;
+  if (typeof dtDashWidgetsFor_ === 'function' && (user.isDigiTrans || user.can('mdm.user_widget.lock'))) { try { widgets = dtDashWidgetsFor_(dtDashSetTarget_({ userId: u.id }, user)); } catch (e) { widgets = null; } }
+  return { user: { id: u.id, name: u.display_name, login: u.login, roles: roles }, widgets: widgets,
     modules: Object.keys(byMod).map(function (code) {
       var f = byMod[code].sort(function (a, b) { return a.code.localeCompare(b.code); });
       var has = f.filter(function (x) { return x.state === 'allow' || (x.role && x.state !== 'deny'); }).length;
@@ -74,10 +78,10 @@ function apiAccessSave_(p, user) {
   var cur = apiAccessGet_({ userId: u.id }, user), feat = {};
   cur.modules.forEach(function (m) { m.features.forEach(function (f) { feat[f.code] = f; }); });
   var want = {}, hideMods = [], showMods = [];
-  (p.changes || []).forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
+  dtList_(p.changes, 'changes').forEach(function (c) { if (feat[c.code]) want[c.code] = c.state; });
   // hiding a module is one record for the whole module, so features added to it later (by an upgrade) stay hidden too
-  (p.hide || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
-  (p.show || []).forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
+  dtList_(p.hide, 'hide').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && m.visible; }).forEach(function (m) { hideMods.push(m.code); }); });
+  dtList_(p.show, 'show').forEach(function (mc) { cur.modules.filter(function (m) { return m.code === mc && !m.visible && !m.empty; }).forEach(function (m) {
     showMods.push(m.code);
     // its feature denials go too (a module hidden the old way, each feature denied, keeps them after the upgrade), as showing always did
     m.features.forEach(function (f) { if (f.state === 'deny' && f.role && want[f.code] === undefined) want[f.code] = 'role'; });
@@ -156,9 +160,9 @@ var SETTING_SPEC = {   // Sales app: only the settings this app seeds and reads
   'parties.expiry_remind_days': { group: 'general', kind: 'int', min: 0, max: 180, label: 'Days before a document expires to remind the party and the staff (0 = only on the day)' },
   'parties.expiry_exception_levels': { group: 'general', kind: 'list', choices: ['L1', 'L2', 'L3'], label: 'Levels that may let business with a party carry on although a document has expired (people with the right to decide it)' },
   'parties.read_documents': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account' },
-  'home.grouping': { group: 'general', kind: 'choice', choices: ['flat', 'grouped'], label: 'Home screen: all icons, or grouped by department (each person can change their own)' },
+
 };
-var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|commission\.who$|tds\.enabled$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours|vendor_approval)$)/;   // sales: a sale's commission always goes to who made the order; vendors (agents) have no approval steps here   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
+var SETTING_HIDDEN_ = /^(brand\.|ledger\.|product\.|stock\.auto_indent$|home\.grouping$|commission\.who$|tds\.enabled$|purchase\.(spot_min_quotes|spot_repeat_limit|emergency_record_hours|vendor_approval)$)/;   // sales: a sale's commission always goes to who made the order; vendors (agents) have no approval steps here   // colours live on the Company page; ledgers are chosen by DigiTrans at set-up; Drop 7.2: no automatic requests; Drop 23: the old spot and emergency tracks' settings (kept for orders from before)
 
 function apiSettings_(p, user) {
   var names = {}, people = {}; Store.all('mdm.user', true).forEach(function (x) { names[x.id] = x.display_name; if (!dtBool_(x.is_protected)) people[x.id] = true; });
@@ -237,7 +241,7 @@ function apiDepartmentSave_(p, user) {
   if (['always', 'above_amount', 'never'].indexOf(p.approval) < 0) errs.push({ field: 'approval', message: 'Pick always, above an amount, or never' });
   if (p.approval === 'above_amount' && p.above !== '' && p.above != null && !(Number(p.above) >= 0)) errs.push({ field: 'above', message: 'Enter an amount' });
   if (p.head && !Store.get('mdm.user', p.head)) errs.push({ field: 'head', message: 'Unknown person' });
-  var cats = (p.categories || []).filter(function (id) { return Store.get('mdm.item_category', id); });
+  var cats = dtList_(p.categories, 'categories').filter(function (id) { return Store.get('mdm.item_category', id); });
   var rulesOff = dtDeptRulesHidden_(user);   // Drop 22: the request rules belong to the purchase desk; with it off they keep what they were
   if (rulesOff) errs = errs.filter(function (e) { return e.field !== 'approval' && e.field !== 'above'; });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
@@ -271,7 +275,7 @@ function apiLimits_(p, user) {
 function apiLimitSave_(p, user) {
   var tt = Store.find('mdm.transaction_type', function (t) { return t.code === p.code && t.kind === 'limit'; })[0]; if (!tt || dtLimitHidden_(user, tt)) throw new DtError('not_found', 'Not found');
   var roleCodes = {}; Store.all('mdm.role').forEach(function (r) { roleCodes[r.code] = r; });
-  var rules = (p.rules || []).map(function (r, i) {
+  var rules = dtList_(p.rules, 'rules').map(function (r, i) {
     var lim = Number(r.limit);
     if (!(lim >= 0)) throw new DtError('invalid', 'invalid', [{ field: 'limit' + i, message: 'Enter an amount' }]);
     if (r.role && !roleCodes[r.role]) throw new DtError('invalid', 'invalid', [{ field: 'role' + i, message: 'Unknown role' }]);

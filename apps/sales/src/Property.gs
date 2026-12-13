@@ -67,7 +67,7 @@ function apiPrpListing_(p, user) {
 }
 /** prp.deal {id, partyId, value, on, brokerage, serviceItemId}: the listing is taken; a brokerage is billed to that party as a draft order. */
 function apiPrpDeal_(p, user) {
-  dtPrpOn_(user); var x = Store.get('ops.listing', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (x.status !== 'open') throw new DtError('invalid', 'This listing is ' + x.status);
+  dtPrpOn_(user); var x = Store.get('ops.listing', p.id); if (!x || x.company_id !== user.companyId) throw new DtError('not_found', 'Not found'); if (x.status !== 'open') throw new DtError('invalid', 'This listing is ' + dtWordOf_(x.status));
   var errs = []; if (!dtCustomerByParty_(p.partyId)) errs.push({ field: 'partyId', message: 'Pick who took it (a customer)' }); if (!(dtPrNo_(p.value) > 0)) errs.push({ field: 'value', message: 'Enter the deal value' });
   var br = p.brokerage === '' || p.brokerage == null ? 0 : dtPrNo_(p.brokerage), sv = br > 0 ? Store.get('mdm.item', p.serviceItemId) : null; if (!(br >= 0)) errs.push({ field: 'brokerage', message: 'Enter the brokerage, or 0' }); if (br > 0 && (!sv || sv.kind !== 'service')) errs.push({ field: 'serviceItemId', message: 'Pick the service the brokerage is billed as' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);

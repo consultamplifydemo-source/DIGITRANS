@@ -27,7 +27,7 @@ function apiRefundsOpen_(p, user) {
 function apiRefundCreate_(p, user) {
   if (!dtRefundOn_(user)) throw new DtError('module_off', 'Refund vouchers are switched off in Settings');
   var rc = Store.get('fin.receipt', p.receiptId); if (!rc) throw new DtError('not_found', 'Not found');
-  if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + rc.status);
+  if (rc.status !== 'posted') throw new DtError('invalid', 'This receipt is ' + dtWordOf_(rc.status));
   var credit = Store.find('fin.open_item', function (x) { return x.side === 'receivable' && ['receipt', 'advance'].indexOf(x.kind) >= 0 && x.document_no === rc.receipt_no; })[0];
   var left = credit ? Ledger.r2(-dtNum_(credit.balance)) : 0, amt = Ledger.r2(p.amount), errs = [], date = dtDay_(p.date || new Date());
   if (!(amt > 0)) errs.push({ field: 'amount', message: 'Enter the amount paid back' });

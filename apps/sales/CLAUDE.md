@@ -53,15 +53,15 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   currencies, finance screens (chart, vouchers, books, GST and TDS returns, bank reconciliation, fixed assets, budgets, year end),
   operations (production, service, projects and timesheets), tasks and messages, documents and licences, group trading.
 
-## The dictionary is a strict subset of dd-3.04
-- `tools/dictionary/source/dd-3.04.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
-  kept (127 tables, 2,519 columns; 92 columns dropped from kept tables, 235 tables left out), `source/app.json` has `modules`,
+## The dictionary is a strict subset of dd-3.08
+- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (was dd-3.04 until 13 Dec 2026). `source/tables.txt` lists the tables
+  kept (129 tables, 2,551 columns; 92 columns dropped from kept tables, 235 tables left out), `source/app.json` has `modules`,
   `text_drop` (caption groups of modules left out), `text_keep` (single captions of those groups a kept screen still names, such as
   the agreement screens' `bg.*`), `exclude`, `extra_perms`, `keep_perms` (exact rights kept though their module is not:
   `mdm.vendor.create` and `mdm.vendor.edit`, so agents can be made), `keep_columns` (columns kept though their module is not:
   `mdm.vendor` party_id, vendor_category, since, status, status_reason, payment_term_id; `sales.invoice.export_under_lut`) and `how`.
-  `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (21 today: agents,
-  agents' commission, Reports and its groups, the GSTR-1 tables, leads by stage and source, `app.no_auto_buy`); the cutter refuses
+  `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (47 today: agents,
+  agents' commission, Reports and its groups, the GSTR-1 tables, leads by stage and source, `app.no_auto_buy`; and 26 page labels and messages of the full system's Lang 9); the cutter refuses
   any other key. `source/extract.json` and `EXTRACT.md` are written by the cutter (the review list; every dropped column and why).
 - Nothing is renamed, retyped or added except `app.` captions. `tests/sim/sales.js` proves it against the full dictionary
   (and that `subset.py` is the shared cutter, byte for byte). `DT_LEFT_OUT` (end of `Dictionary.gs`) lists the full system's other
@@ -72,9 +72,12 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`sales.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `sales-1.0` and stays so: no system has ever been installed, so no cached copy or sheet exists that
-  a new number would have to drop. The captions added late (the `app.` group) are part of 1.0. Raise it with the first change made
-  after a system is installed.
+- **Version:** the dictionary is `sales-1.1` (13 Dec 2026; was `sales-1.0`). The coordinator found that `dtSyncDictionary_`
+  (Setup.gs) returns at once while the script property `DD_VERSION` equals the dictionary's version, and the captions are topped up
+  from the config's `dd_ui_text` tab, which only that copy fills: on an unchanged version a live system (dtsales) would never get
+  new captions or tables. So every change to the dictionary raises the version, here for the Lang 9 captions and the two dashboard
+  tables (`tests/sim/upgrade11.js` proves the upgrade from the live code). The `app.` group stays in `captions.json`, minus the 26
+  Lang 9 keys dd-3.08 now has with the same text.
 
 ## Code differences from the full system
 - **Files dropped (76, `git rm`):** Purchase, Sourcing, Receiving, StockCount, Payables, VendorPortal, Msme, QuickBuy, Customs,
@@ -130,7 +133,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   Company page has the Bank and cash accounts card (moved from the chart of accounts). No portal pages.
 - **Register PDFs** show a code by the same caption as the screen, Excel and CSV (`<pre>.<code>`, else `opt.<code>`, else
   `app.<x>` in `cfg.ui_text`), so 11.05 reads Back to the store, not Restock.
-- `Util.gs`: client `sales`, Drive folder `DigiTrans › sales`, config `sales_config`, `DD_VERSION` `sales-1.0`, product name
+- `Util.gs`: client `sales`, Drive folder `DigiTrans › sales`, config `sales_config`, `DD_VERSION` `sales-1.1`, product name
   `DigiTrans Sales` (the browser tab until the company has a name).
 
 ## Install and seed
@@ -170,14 +173,38 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   `pageactions.js`), the Help, caption and caps guards (`help`, `helpaudit`, `helpfull`, `helpflow`, `captions`, `caps`,
   `helpwords`), the server suites ported from the full system (`flow.js`, drop4 … drop2310, `auditbreak.js`, `lockflush.js`; each
   check of another department removed with a comment naming it), `reports.js`, the Excel templates (`imports.js`, `xlsxfile.js`)
-  and the PDF run (`pdfall.js` over drop4, drop6, drop131, drop153, drop162, drop1921).
-- `npm run test:ui`: the page suites in Playwright against the simulator (`uisales.js`, `ui4` … `ui199`, `uireports.js`).
+  the Drop 24.5, 25 and 25.1 suites (`drop245a`, `drop245`, `drop25a`, `drop25`, `drop25b`), the upgrade from the live code
+  (`upgrade11.js`: `tests/sim/legacy/s-b60b2ee/src` installed first through `DT_UPGRADE_FROM` in `run.js`, data put in through its
+  api, then this code and setupAll twice) and the PDF run (`pdfall.js` over drop4, drop6, drop131, drop153, drop162, drop1921).
+- `npm run test:ui`: the page suites in Playwright against the simulator (`uisales.js`, `ui245`, `ui25`, `ui4` … `ui199`, `uireports.js`).
   Screenshots are written next to the tests and git-ignored (`.gitignore`).
 - `xlsxfile.js` and `uireports.js` need `XLSX_LIB` pointing at an `xlsx@0.18.5` package (the sibling
   `digitrans-purchase/node_modules/xlsx` has it); without it `xlsxfile.js` prints SKIPPED and passes.
 - Crawls, run by hand: `opencrawl.js drop4.js` (every tile opened), `gatecrawl.js` (no save button active before a change),
   `buttoncrawl.js drop4.js drop131.js` (every button as the DigiTrans account and every role; 0 refusals today).
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.
+
+## Parity with the full system (13 Dec 2026)
+- Ported from main's fixes made after dd-3.04 (`tests/sim/parity.js`, in `npm test`): a customer or agent editor is refused a change
+  to who the party is and an edit keeps the Udyam number (9af158d); Approve grey while a party document is missing (24a8127); a refresh
+  waits for a slow screen, messages never cover buttons, Checks opens for the GM (5ba5ccd); bad input refused cleanly (`dtList_`,
+  `dtDateBad_`, `dtShown_`; ff66e70); `dtMayManageUser_` (6e662fe); Lang 9 (`dtWordOf_`, `app.` captions, phone CSS; 3406417);
+  reminders once a day and `dtSetupDropCaches_` (606c136).
+- **Drops 24.5, 25 and 25.1** (Amplify said yes, 13 Dec 2026; from d352744, bef5012, 4e94ccc and the review fixes 74576da, 74f48de,
+  ee0807f, 884e978, 9601c47). 24.5: lists kept on the device and change marks on the server, as the full system, with `CACHE_READS_`
+  and the page's `DC_ACTIONS_` cut to the app's actions (help.guide, help.topic, items.get; parties.list, items.list, orders.get,
+  cq.get). 25: `src/Dashboards.gs` with the nine widgets whose screens the app holds: Sales (sales this month, my target, orders
+  waiting, late orders, bills overdue, quotations ending, 12 months), Stores (Items running short, `stock.alerts`) and Accounts
+  (To receive, `statements.ageing`). Left out, not stubbed, with the action the app lacks: every Purchase widget (requests.list,
+  po.list, pbills.list, vendors.list, po.dashboard); stock value, expiry, on hold and 30 days (stores.dashboard), expected at the
+  gate (gate.expected), requests to give (issues.pending); cash and bank (coa.get), to pay (payments.open), returns due (gst.get),
+  bills on hold (pbills.list), profit (fs.get), bank lines (brc.home); every HR, operations and Management widget (employees.list,
+  att.team, leave.team, employees.coming, pay.home, rec.home, exit.home, prod.home, mrp.run, ticket.home, job.home, fs.get,
+  coa.get, stores.dashboard; Approvals waiting has its action but the app has no Management department). `fin.statement.view` is
+  not in the app (no final statements), so the GM gets nothing from it; the GM sees no sales screen here and has no dashboard.
+  25.1: Home is departments; no ops or mgmt departments (no tiles for them); `home.grouping` is no longer seeded and is hidden
+  from Settings (old rows stay), `home.layout` is gone, `mdm.user.home_layout` stays not used. Seed step 6 writes the dashboard
+  defaults. Help: the dashboards topic and the start topic in three languages. drop25c (HR, operations, Management) is not ported.
 
 ## Known, for Amplify and the CA
 - **14.11 Output GST by bill** follows the full system's rules: a credit note on nil-rated lines is a minus row in table 8 (GSTR-1

@@ -147,6 +147,7 @@ function apiPartyGet_(p, user) {
     out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
   out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);   // Drop 24: why Move to archive would be refused (the server's own check)
+  out.party.docsMissing = out.docsRequired && typeof dtDocsMissing_ === 'function' ? dtDocsMissing_(pt) : [];   // 12 Dec 2026 (full system 24a8127): verifying is refused while one is missing (apiPartyVerify_)
   return out;
 }
 
@@ -209,7 +210,7 @@ function apiPartyCheck_(p, user) {
   var gst = String(p.gstin || '').toUpperCase().trim(), pan = String(p.pan || '').toUpperCase().trim();
   if (!pan && GSTIN_RE.test(gst)) pan = gst.substr(2, 10);
   var panH = pan && PAN_RE.test(pan) ? dtKeyHash_(pan) : null;
-  var phones = (p.e164 || []).filter(String), mails = (p.emails || []).map(function (m) { return String(m).toLowerCase(); }).filter(String);
+  var phones = dtList_(p.e164, 'e164').filter(String), mails = dtList_(p.emails, 'emails').map(function (m) { return String(m).toLowerCase(); }).filter(String);
   var byPoint = {};
   Store.find('mdm.party_contact_point', function (x) { return (x.e164 && phones.indexOf(x.e164) >= 0) || (x.channel === 'email' && mails.indexOf(x.value) >= 0); })
     .forEach(function (x) { byPoint[x.party_id] = x.channel === 'email' ? 'email' : 'phone'; });
@@ -276,7 +277,7 @@ function apiPartySave_(p, user) {
   } else if (a.pin_code && !/^[A-Za-z0-9 \-]{2,10}$/.test(String(a.pin_code))) errs.push({ field: 'pin_code', message: 'Check the postal code' });
 
   // phones and emails
-  var points = (p.points || []).filter(function (x) { return !x.remove && String(x.value || '').trim(); }).map(function (x, i) {
+  var points = dtList_(p.points, 'points').filter(function (x) { return !x.remove && String(x.value || '').trim(); }).map(function (x, i) {
     var o = { id: x.id, version: x.version, channel: x.channel === 'email' ? 'email' : (x.channel === 'landline' ? 'landline' : 'mobile'), label: L.labels.indexOf(x.label) >= 0 ? x.label : 'office',
       has_whatsapp: x.channel === 'mobile' && !!x.has_whatsapp, is_primary: !!x.is_primary, country_code: '', e164: '' };
     if (o.channel === 'email') {
@@ -344,6 +345,18 @@ function apiPartySave_(p, user) {
         errs.push({ field: 'doc_' + k, message: 'Attach the ' + DOC_KIND_LABEL_[k] + ', or ask for a waiver' });
     });
   }
+  // 12 Dec 2026 (full system 9af158d, found in the Purchase & Stores app): a customer or agent editor without mdm.party.edit (the sales
+  // executive) may change the address and the role's own fields, but not who the party is. A change to it was kept back without a word
+  // and answered Saved: now it is refused on the field.
+  if (before && !contactsOnly && !user.can('mdm.party.edit')) {
+    var idMsg = 'Only those who keep the parties can change this';
+    if (p.name != null && String(p.name).trim() !== before.name) errs.push({ field: 'name', message: idMsg });
+    if (p.legal_name != null && (String(p.legal_name).trim() || String(p.name || before.name).trim()) !== dtPartyLegal_(before)) errs.push({ field: 'legal_name', message: idMsg });
+    if (p.party_type && p.party_type !== before.party_type) errs.push({ field: 'party_type', message: idMsg });
+    if (gst !== String(before.gstin || '')) errs.push({ field: 'gstin', message: idMsg });
+    if (pan && dtKeyHash_(pan) !== before.pan_hash) errs.push({ field: 'pan', message: idMsg });
+    if (p.msme_category && p.msme_category !== (before.msme_category || 'none')) errs.push({ field: 'msme_category', message: idMsg });
+  }
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
 
   if (!before && !p.linkPartyId && !p.ignoreDuplicates) {
@@ -370,7 +383,7 @@ function apiPartySave_(p, user) {
   try {
   Tx.run(before ? 'party_edit' : 'party_create', user, function (tx) {
     var ch = { name: String(p.name).trim(), legal_name: String(p.legal_name || '').trim() || String(p.name).trim(), party_type: p.party_type || 'proprietorship', business_category_id: p.business_category_id,
-      gst_registration: reg, gstin: gst, msme_category: L.msme.indexOf(p.msme_category) >= 0 ? p.msme_category : 'none', udyam_no: p.udyam_no || '',
+      gst_registration: reg, gstin: gst, msme_category: L.msme.indexOf(p.msme_category) >= 0 ? p.msme_category : 'none', udyam_no: p.udyam_no != null ? String(p.udyam_no).trim() : before ? before.udyam_no || '' : '',   /* 12 Dec 2026: the form has no Udyam box; an edit keeps the imported number MSME-1 needs */
       primary_phone: primaryPhone ? primaryPhone.e164 : '', primary_email: primaryMail ? primaryMail.value : '' };
     if (pan) { ch.pan = Crypto.enc(pan); ch.pan_last4 = pan.slice(-4); ch.pan_hash = dtKeyHash_(pan); }
     var party;
@@ -651,6 +664,7 @@ function apiItemSave_(p, user) {
   var follows = p.tax_follows_hsn === undefined ? true : !!p.tax_follows_hsn;
   if (follows && hsnRow && hsnRow.tax_code_id && hsnRow.rate_status === 'verified') p.tax_code_id = hsnRow.tax_code_id;
   var tc = Store.get('mdm.tax_code', p.tax_code_id);
+  if (p.tax_code_id && !tc) errs.push({ field: 'tax_code_id', message: 'Pick a GST rate from the list' });   // pass 4: an unknown rate
   if (tc && tc.valid_to && dtDay_(tc.valid_to) < dtDay_()) errs.push({ field: 'tax_code_id', message: tc.name + ' ended on ' + Utilities.formatDate(new Date(tc.valid_to), 'Asia/Kolkata', 'dd-MM-yyyy') + '; pick the current rate' });
   // MRP is printed on the pack and includes all taxes: the rate plus GST may not go above it (Legal Metrology)
   if (tc && p.mrp && p.rate && Ledger.r2(Number(p.rate) * (1 + (Number(tc.gst_rate || 0) + Number(tc.cess_rate || 0)) / 100)) > Number(p.mrp) + 0.005)
@@ -662,6 +676,7 @@ function apiItemSave_(p, user) {
   // Drop 19.14: several barcodes; every one belongs to this item only
   var bOld = p.id ? Store.get('mdm.item', p.id) : null, bMain = p.barcode === undefined && bOld ? String(bOld.barcode || '') : String(p.barcode || '').trim();
   var bMore = p.other_barcodes === undefined ? (bOld ? dtItemBarcodes_({ other_barcodes: bOld.other_barcodes }) : []) : String(p.other_barcodes || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  ['barcode', 'other_barcodes'].forEach(function (k) { if (p[k] !== undefined && p[k] !== null && typeof p[k] !== 'string' && typeof p[k] !== 'number') { errs.push({ field: k, message: 'Enter text' }); if (k === 'barcode') bMain = ''; else bMore = []; } });   // pass 4
   var bAll = (bMain ? [bMain] : []).concat(bMore), bSeen = {};
   bAll.forEach(function (c) { if (bSeen[c]) errs.push({ field: 'other_barcodes', message: 'Barcode ' + c + ' is on this item twice' }); bSeen[c] = true; });
   if (bAll.length) Store.find('mdm.item', function (x) { return x.company_id === user.companyId && x.id !== p.id && !x.deleted_at; }).forEach(function (x) { dtItemBarcodes_(x).forEach(function (c) { if (bSeen[c]) errs.push({ field: bMain === c ? 'barcode' : 'other_barcodes', message: 'Barcode ' + c + ' is already on ' + x.name }); }); });
@@ -787,7 +802,7 @@ function dtUnitsIn_(p, before) {
   var list = null, have = {};
   if (p.conversions !== undefined) {
     list = []; var errs = [];
-    (p.conversions || []).forEach(function (c, k) {
+    dtList_(p.conversions, 'conversions').forEach(function (c, k) {
       var u = String(c.uom || '').trim(); if (!u && (c.factor === '' || c.factor == null)) return;
       var f = Number(c.factor);
       if (!known[u]) errs.push({ field: 'conv_' + k, message: 'Pick the unit' });

@@ -337,7 +337,7 @@ function dtOrderLines_(orderId) { return Store.find('sales.so_line', function (l
 
 function apiOrderConfirm_(p, user) {
   var o = Store.get('sales.sales_order', p.id); if (!o) throw new DtError('not_found', 'Not found');
-  if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + o.status.replace('_', ' '));
+  if (o.status !== 'draft') throw new DtError('invalid', 'This order is already ' + dtWordOf_(o.status));
   if (typeof dtDocGate_ === 'function') dtDocGate_(user, o.customer_party_id, 'confirming an order', function () { return dtOrderFromAgreement_(o); });
   var out = {};
   Tx.run('order_confirm', user, function (tx) { out.result = dtConfirmStep_(tx, user, o, 'discount'); });
@@ -521,7 +521,7 @@ function apiApprovalDecide_(p, user) {
   if (!s || s.assignee_user_id !== user.id) throw new DtError('no_access', 'msg.no_access');
   if (s.decision) throw new DtError('invalid', 'Already decided');
   var r = Store.get('wf.approval_request', s.approval_request_id);
-  if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + r.status);
+  if (['submitted', 'in_review'].indexOf(r.status) < 0) throw new DtError('invalid', 'This request is already ' + dtWordOf_(r.status));
   if (r.raised_by === user.id) throw new DtError('sod', 'msg.own_approval');
   if (!user.can('wf.approval_request.approve') && !user.can('mdm.party.expiry_exception')) throw new DtError('no_access', 'msg.no_access');
   if (['approve', 'reject', 'return'].indexOf(p.decision) < 0) throw new DtError('invalid', 'Pick approve, reject or return');
@@ -618,7 +618,7 @@ function apiDeliveriesPending_(p, user) {
 function apiDeliveryCreate_(p, user) {
   if (user.modules.X1 === false) throw new DtError('module_off', 'msg.module_off');
   var o = Store.get('sales.sales_order', p.orderId); if (!o) throw new DtError('not_found', 'Not found');
-  if (['confirmed', 'part_delivered'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  if (['confirmed', 'part_delivered'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + dtWordOf_(o.status));
   var want = (p.lines || []).filter(function (l) { return dtNum_(l.qty) > 0; });
   if (!want.length) throw new DtError('invalid', 'invalid', [{ field: 'lines', message: 'Enter the quantity sent' }]);
   var lines = {}; dtOrderLines_(o.id).forEach(function (l) { lines[l.id] = l; });
@@ -687,7 +687,7 @@ function apiInvoicesPending_(p, user) {
 function apiInvoiceCreate_(p, user) {
   if (!user.can('sales.invoice.create')) throw new DtError('no_access', 'msg.no_access');
   var o = Store.get('sales.sales_order', p.orderId); if (!o) throw new DtError('not_found', 'Not found');
-  if (['confirmed', 'part_delivered', 'delivered'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + o.status.replace('_', ' '));
+  if (['confirmed', 'part_delivered', 'delivered'].indexOf(o.status) < 0) throw new DtError('invalid', 'This order is ' + dtWordOf_(o.status));
   var pt = dtParty_(o.customer_party_id), cust = dtCustomerByParty_(o.customer_party_id) || {};
   var ship = Store.get('mdm.party_address', o.shipping_address_id) || dtBillAddr_(o.customer_party_id) || {};
   var pos = dtPos_(user, ship, pt);
