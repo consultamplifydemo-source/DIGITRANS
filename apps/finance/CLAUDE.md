@@ -234,14 +234,14 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   integrity, archive. `jobHourly`: approval_reminders.
 
 ## Build and deploy
+- **Live: `dtfinance` @2, 14 Dec 2026**, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
 - `node tools/build.js` (in this folder) writes `build/src` (git-ignored) from `src`: Help data packed, code and pages minified,
   names never shortened, then the checks run on the built tree (load order, Help, the same answers as `src` in English, Hindi and
   Malayalam, and three page suites: `uifinance.js`, `ui101.js`, `ui22.js`). The built tree is 2,272,193 bytes (src 3,391,334);
   the build warns above 8,500,000 and refuses above 9,500,000 bytes.
 - `node tools/deploy.js <system> "<description>" [--commit <ref>] [--setup] [--dry-run] [--new]` builds the commit in a detached
   worktree of the whole repository (`../dt-build-finance-<system>` beside it), pushes `build/src` with a temporary clasp project
-  file and redeploys. **Its `SYSTEMS` table is empty**, so every name is refused ("Unknown system … No system has been added",
-  usage `<system: none added yet>`): the demo, the test copy and ABTEC belong to the full system, `dtstores` and `dtsales` to the
+  file and redeploys. **Its `SYSTEMS` table holds `dtfinance` only**; any other name is refused: the demo, the test copy and ABTEC belong to the full system, `dtstores` and `dtsales` to the
   other apps. **To add one:** make its Google account folder and script project, put its Script ID in `.clasp.<name>.json` in this
   folder (keep Script IDs out of public places), add `name: { login, file, deployment }` to `SYSTEMS` (the deployment id once the
   first `clasp deploy` has made one), commit, then deploy only with the tool, never by hand (`clasp push` would send the unbuilt
