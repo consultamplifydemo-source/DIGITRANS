@@ -15,7 +15,8 @@ var NUMBER_TARGETS = { contract: ['sales.contract', 'contract_no'], ticket: ['op
   debit_note: ['purchase.debit_note', 'debit_no'], credit_note: ['sales.credit_note', 'credit_no'], landed_cost: ['purchase.landed_cost', 'lc_no'], job_work_challan: ['purchase.job_work_challan', 'challan_no'],
   rfq: ['purchase.rfq', 'rfq_no'], vendor_contract: ['purchase.vendor_contract', 'contract_no'],
   refund_voucher: ['fin.refund_voucher', 'refund_no'], freight_payment: ['purchase.freight_payment', 'freight_no'],
-  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'], batch_recall: ['purchase.batch_recall', 'recall_no'] };
+  stock_transfer: ['purchase.stock_transfer', 'transfer_no'], inventory_adjustment: ['purchase.inventory_adjustment', 'adj_no'], batch_recall: ['purchase.batch_recall', 'recall_no'],
+  rnd_project: ['rnd.project', 'code'], rnd_trial: ['rnd.trial', 'trial_no'] };   // Drop 26
 var Numbers = {
   format: function (pattern, n, ctx) {
     var fy = String(ctx.fy || ''), y = ctx.date ? new Date(ctx.date) : new Date();

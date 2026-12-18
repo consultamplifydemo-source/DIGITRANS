@@ -11,7 +11,7 @@
 var DASH_WIDGETS_ = [];   // filled below (Task 3: Sales, Purchase, Stores; Task 4: the others)
 var DASH_DEPTS_ = ['sales', 'purchase', 'stores', 'accounts', 'hr', 'ops', 'mgmt'];
 /** The dashboards of a role's department, for a role in no widget's list (a client's own role). */
-var DASH_DEPT_OF_ = { D1: ['mgmt'], D2: ['accounts'], D3: ['sales'], D4: ['purchase', 'stores'], D5: ['ops'], D6: ['hr'] };
+var DASH_DEPT_OF_ = { D1: ['mgmt'], D2: ['accounts'], D3: ['sales'], D4: ['purchase', 'stores'], D5: ['ops'], D6: ['hr'], D7: [] };   // Drop 26: R&D has no dashboard
 var DASH_SUPERS_ = ['DT_SUPER', 'CLIENT_SUPER'];
 /** Rule 7: a dashboard call stops starting work after DASH_BUDGET_MS_ (test hook DT_DASH_BUDGET_MS_); what is left says late. */
 var DASH_BUDGET_MS_ = 8000;

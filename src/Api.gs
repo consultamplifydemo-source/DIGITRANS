@@ -88,7 +88,7 @@ function apiCompanyTab_(p, user) {
 function include(name) { return HtmlService.createHtmlOutputFromFile(name).getContent(); }
 
 /** Tiles on the home screen: action key, permission needed, group (department) on the grouped home screen, page. */
-var TILE_GROUPS = ['mgmt', 'sales', 'purchase', 'stores', 'ops', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];   // Drop 25.1: ops and mgmt are departments
+var TILE_GROUPS = ['mgmt', 'sales', 'purchase', 'stores', 'ops', 'rnd', 'accounts', 'quality', 'masters', 'hr', 'reports', 'mywork', 'admin'];   // Drop 25.1: ops and mgmt are departments; Drop 26: rnd
 var TILES = [
   { a: 'order', p: 'sales.sales_order.view', g: 'sales', page: 'orders' },
   { a: 'leads', p: 'sales.lead.view', mod: 'C9', g: 'sales', page: 'leads' },   // Drop 13.1

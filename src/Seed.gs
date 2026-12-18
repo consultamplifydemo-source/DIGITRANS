@@ -42,7 +42,7 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
   // ---- organisation ----
   ins('mdm', 'department', [
     ['D1', 'Management', 'rpt'], ['D2', 'Finance & Accounts', 'fin'], ['D3', 'Sales & Marketing', 'sales'],
-    ['D4', 'Purchase & Stores', 'purchase'], ['D5', 'Operations', 'ops'], ['D6', 'HR & Administration', 'hr']
+    ['D4', 'Purchase & Stores', 'purchase'], ['D5', 'Operations', 'ops'], ['D6', 'HR & Administration', 'hr'], ['D7', 'Research & Development', 'rnd']
   ].map(function (d) { return { code: d[0], name: d[1], transaction_schema: d[2] }; }));
 
   ins('mdm', 'gst_state', GST_STATES_.map(function (s) { return { code: s[0], name: s[1], is_union_territory: s[2] }; }));
@@ -1141,7 +1141,29 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       if (dwUpd) log.push('Dashboard defaults brought in step: ' + dwUpd);
     });
   }
+  // 68. Drop 26: research and development. Department D7 (shared, one row) on schema rnd; the number series RDP and RDT come with
+  //     step 55 (DROP14_.series); a starter parameter library for every company that has none; the job roles and their
+  //     designations come from steps 2 and 25. The module catalogue is seeded only into an empty tab, so a module the dictionary
+  //     gained since (RND) is topped up here, off (no switch row = off), with its profile defaults.
+  var mod68 = {}; tab('cfg', 'module').rows.forEach(function (m) { mod68[m.code] = true; });
+  add('cfg', 'module', src('module').filter(function (m) { return !mod68[m.code]; }).map(function (m) {
+    return { code: m.code, name: m.name, kind: m.kind, owner_dept: m.owner_dept, mandatory: dtBool_(m.mandatory), depends_on: m.depends_on ? JSON.stringify(String(m.depends_on).split(',')) : '[]' };
+  }));
+  var pm68 = {}, pmAdd68 = []; tab('cfg', 'profile_module').rows.forEach(function (x) { pm68[x.profile_code + '|' + x.module_code] = true; });
+  src('profile_module').forEach(function (p) { String(p.default_modules).split(',').forEach(function (m) { if (m && !pm68[p.profile_code + '|' + m]) { pm68[p.profile_code + '|' + m] = true; pmAdd68.push({ profile_code: p.profile_code, module_code: m }); } }); });
+  add('cfg', 'profile_module', pmAdd68);
+  if (!tab('mdm', 'department').rows.some(function (d) { return d.code === 'D7'; })) add('mdm', 'department', [{ code: 'D7', name: 'Research & Development', transaction_schema: 'rnd' }]);
+  if (colsBy['rnd.parameter']) {
+    var par68 = {}; tab('rnd', 'parameter').rows.forEach(function (x) { par68[x.company_id] = true; });
+    tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at && !par68[c.id]; }).forEach(function (c) {
+      add('rnd', 'parameter', RND_PARAMS_.map(function (x) { return { company_id: c.id, name: x[0], unit: x[1], kind: x[2], method: x[3], status: 'active' }; }));
+    });
+  }
 }
+/** Drop 26 (step 68): the starter list of R&D test parameters [name, unit, kind, usual method]; R&D adds their own. */
+var RND_PARAMS_ = [['Cell count', 'CFU/g', 'number', 'Serial dilution and plate count'], ['pH', '', 'number', 'pH meter, 1:10 suspension'], ['Moisture', '%', 'number', 'Loss on drying at 105 °C'],
+  ['Particle size', 'µm', 'number', 'Sieve analysis'], ['Contamination', '', 'pass_fail', 'Plate for contaminants'], ['Active content', '%', 'number', 'As per the product method'],
+  ['Viscosity', 'cP', 'number', 'Brookfield viscometer']];
 /** Step 58: [tab, action or key, old [en, hi, ml], new [en, hi, ml]]. */
 var RENAMED_CAPTIONS_ = [
   ['ui_action', 'verify_parties', ['Verify parties', 'पार्टी सत्यापन', 'പാർട്ടി പരിശോധന'], ['Verify', 'सत्यापन', 'പരിശോധന']],   // Drop 17.5
@@ -1224,6 +1246,8 @@ var DROP14_ = {
     ['vendor_refund', 'VRF/{FY}/####'],   // Drop 19.69
     ['quick_purchase', 'QP/{FY}/####'],   // Drop 23
     ['transfer_invoice', 'TI/{FY}/####'],   // Drop 17.7
+    ['rnd_project', 'RDP/{FY}/####'],   // Drop 26
+    ['rnd_trial', 'RDT/{FY}/####'],
   ],
   ledgers: [
     ['2478', 'Owed to employees for purchases', 'Current liabilities', 'general', 'other_current_liabilities', 'ledger.employee_purchases', 'C4', 'no'],   // Drop 23: spot and emergency purchases paid by an employee

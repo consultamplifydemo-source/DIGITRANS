@@ -54,10 +54,10 @@ t("mdm","company_profile","Business profile","D1","CORE",True,False,"none","","c
  "active_from|date|Y|||||",
 ], unique="company_id,profile_code")
 t("mdm","department","Department","D1","CORE",False,False,"none","","none",True,[
- "code|char(2)|Y||D1,D2,D3,D4,D5,D6|||Seeded",
+ "code|char(2)|Y||D1,D2,D3,D4,D5,D6,D7|||Seeded; D7 Research & Development (Drop 26)",
  "name|text|Y|||||Renamable per company",
  "head_position_id|uuid||mdm.position||||",
- "transaction_schema|text|Y||rpt,fin,sales,purchase,ops,hr|||",
+ "transaction_schema|text|Y||rpt,fin,sales,purchase,ops,hr,rnd|||",
  "head_user_id|uuid||mdm.user||||Department head for indent approval; empty = the department's L2 manager",
  "head_approval|text|||always,above_amount,never|||Indents need the head's approval: always, above the amount, or never (empty = above the amount)",
  "head_approval_above|numeric(18,2)||||||Used with above_amount; empty = the purchase request limits",
@@ -89,7 +89,7 @@ t("mdm","fiscal_year","Financial year","D2","C1",True,False,"none","","company",
  "reopen_reason|text||||||",
 ], unique="company_id,start_date")
 t("mdm","number_series","Number series","D2","CORE",True,True,"none","","company",False,[
- "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,quick_purchase,expense_claim,post_dated_cheque,vendor_refund,fixed_asset,borrowing,investment,transfer_invoice,rental,trip,warehouse_inward,warehouse_outward,kitchen_order,booking,appointment,patient_visit,enrolment,event,membership,online_order,settlement,lease,donation,crop_cycle,weighing|||More types added per phase",
+ "document_type|text|Y||sales_order,contract,ticket,service_job,work_order,quotation,lead,delivery,sales_invoice,receipt,journal,journal_voucher,contra_voucher,payment_voucher,receipt_voucher,expense_bill,opening_balance,approval,purchase_request,purchase_order,goods_receipt,supplier_bill,payment,rfq,vendor_contract,gate_entry,return_note,quality_claim,debit_note,landed_cost,job_work_challan,credit_note,advance_receipt,refund_voucher,freight_payment,requisition,candidate,stock_transfer,inventory_adjustment,batch_recall,physical_count,pick_list,quick_purchase,expense_claim,post_dated_cheque,vendor_refund,fixed_asset,borrowing,investment,transfer_invoice,rental,trip,warehouse_inward,warehouse_outward,kitchen_order,booking,appointment,patient_visit,enrolment,event,membership,online_order,settlement,lease,donation,crop_cycle,weighing,rnd_project,rnd_trial|||More types added per phase",
  "fiscal_year_id|uuid|Y|mdm.fiscal_year||||",
  "pattern|text|Y|||||The company's own format, e.g. INV/{FY}/#### . Tokens: {FY} 2026-27, {FY2} 26-27, {YYYY}, {YY}, {MM}; # marks the running number and its digits",
  "next_number|integer|Y|||||Read and incremented inside the lock; restarts with each financial year's series",
@@ -5071,4 +5071,104 @@ t("hr","statutory_filing","Statutory filing","D6","C8",True,False,"none","","com
  "amount|numeric(18,2)||||||",
  "note|text||||||",
  "filed_by|uuid|Y|mdm.user||||",
+])
+
+# ---------------- rnd: research and development (Drop 26, module RND, department D7) ----------------
+t("rnd","parameter","R&D test parameter","D7","RND",True,False,"none","","company",False,[
+ "name|text|Y|||||What is tested, e.g. Cell count. Drop 26",
+ "unit|text||||||e.g. CFU/g, %, µm; blank for pass or fail",
+ "kind|text|Y||number,pass_fail,text|||",
+ "method|text||||||The usual method",
+ "status|text|Y||active,retired|||Retired, never deleted",
+])
+t("rnd","project","R&D project","D7","RND",True,False,"none","code","company",False,[
+ "code|text|Y|||||From number_series (RDP). Drop 26",
+ "name|text|Y|||||",
+ "product_type|text|Y||fertiliser,biofertiliser,biopesticide,insecticide,fungicide,growth_promoter,other|||",
+ "form|text|Y||powder,granule,liquid,wettable_powder,emulsion,suspension,other|||",
+ "objective|text||||||",
+ "target_cost|numeric(18,2)||||||Per unit of the product; seen only with rnd.trial_line.view",
+ "target_uom|text||mdm.uom||||The unit the target cost is for",
+ "owner_user_id|uuid||mdm.user||||Who leads the project",
+ "start_on|date||||||",
+ "target_on|date||||||",
+ "stage|text|Y||idea,trials,shelf_life,approved,on_hold,dropped|||Moves on its own to trials and shelf_life; on hold and dropped by hand with a reason",
+ "stage_reason|text||||||",
+ "approved_trial_id|uuid||rnd.trial||||The trial approved for the project",
+ "note|text||||||",
+], unique="company_id,code")
+t("rnd","spec_line","R&D specification line","D7","RND",True,False,"none","","company",False,[
+ "project_id|uuid|Y|rnd.project||||Drop 26",
+ "seq|smallint|Y|||||",
+ "parameter_id|uuid||rnd.parameter||||The library parameter it came from; brings unit, kind and method",
+ "parameter|text|Y|||||",
+ "unit|text||||||",
+ "kind|text|Y||number,pass_fail,text|||",
+ "min_value|numeric(18,4)||||||Blank = no lower limit",
+ "max_value|numeric(18,4)||||||Blank = no upper limit",
+ "target_value|text||||||As written",
+ "method|text||||||",
+ "mandatory|boolean|Y|||||A mandatory line decides passed or failed",
+ "status|text|Y||active,retired|||A line with results is retired, never deleted",
+])
+t("rnd","trial","R&D trial","D7","RND",True,False,"none","trial_no","company",False,[
+ "project_id|uuid|Y|rnd.project||||Drop 26",
+ "trial_no|text|Y|||||From number_series (RDT)",
+ "version_no|smallint|Y|||||1, 2, 3 … within the project",
+ "parent_trial_id|uuid||rnd.trial||||The trial this version was made from",
+ "batch_size|numeric(18,4)|Y|||||",
+ "batch_uom|text|Y|mdm.uom||||",
+ "method|text||||||How it is made",
+ "changes|text||||||What changed from the parent; required for a version",
+ "made_on|date||||||",
+ "made_by_user_id|uuid||mdm.user||||Who made it in the lab; never approves it",
+ "status|text|Y||draft,made,testing,passed,failed,approved,rejected,dropped|||",
+ "cost_total|numeric(18,2)||||||computed; seen only with rnd.trial_line.view",
+ "cost_per_unit|numeric(18,4)||||||computed: total ÷ batch size in the batch unit; seen only with rnd.trial_line.view",
+ "decided_by|uuid||mdm.user||||",
+ "decided_at|timestamptz||||||",
+ "decision_note|text||||||",
+ "files|jsonb||||||Photos and reports in Drive › documents › rnd › <trial no>: [{fileId, name, mime, kb}]",
+], unique="company_id,trial_no")
+t("rnd","trial_line","R&D trial line","D7","RND",True,False,"none","","company",False,[
+ "trial_id|uuid|Y|rnd.trial||||Drop 26. Secret: only with rnd.trial_line.view",
+ "seq|smallint|Y|||||",
+ "item_id|uuid|Y|mdm.item||||A catalogue item",
+ "role|text|Y||active,carrier,additive,solvent,other|||",
+ "qty|numeric(18,4)|Y|||||In the line's unit",
+ "uom|text|Y|mdm.uom||||Any unit of the item",
+ "pct|numeric(9,4)||||||computed: share of the batch by weight or volume where the units allow; else blank",
+ "rate|numeric(18,4)||||||computed: cost of one base unit when saved; frozen once made",
+ "amount|numeric(18,2)||||||computed: qty × factor × rate",
+ "note|text||||||",
+])
+t("rnd","stability_study","Shelf-life study","D7","RND",True,False,"none","","company",False,[
+ "trial_id|uuid|Y|rnd.trial||||Drop 26",
+ "condition|text|Y||ambient,c25,c30,c40,c54_accelerated,refrigerated,other|||",
+ "condition_note|text||||||",
+ "start_on|date|Y|||||",
+ "days|text|Y|||||The check days, e.g. 0,30,90,180",
+ "status|text|Y||running,done,stopped|||",
+ "stop_reason|text||||||",
+])
+t("rnd","stability_point","Shelf-life check point","D7","RND",True,False,"none","","company",False,[
+ "study_id|uuid|Y|rnd.stability_study||||Drop 26",
+ "day|smallint|Y|||||",
+ "due_on|date|Y|||||start_on + day",
+ "status|text|Y||due,done,skipped|||",
+ "done_on|date||||||",
+ "told_on|date||||||When the reminder was sent (once)",
+ "skip_reason|text||||||",
+])
+t("rnd","test_result","R&D test result","D7","RND",True,False,"none","","company",False,[
+ "trial_id|uuid|Y|rnd.trial||||Drop 26",
+ "spec_line_id|uuid|Y|rnd.spec_line||||",
+ "point_id|uuid||rnd.stability_point||||Blank = the trial's first test",
+ "value|text|Y|||||As entered",
+ "number_value|numeric(18,4)||||||computed: for a number parameter",
+ "grade|text|Y||good,rejected|||computed",
+ "tested_on|date|Y|||||",
+ "tested_by_user_id|uuid|Y|mdm.user||||",
+ "method_note|text||||||",
+ "file|text||||||A Drive file id",
 ])

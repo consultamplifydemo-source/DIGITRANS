@@ -4,8 +4,9 @@ const dict = require('./dictionary.json');
 const has = (full, p) => dtPartsOfTable_(full).indexOf(p) >= 0;
 const eq = (full, want) => { const g = dtPartsOfTable_(full).slice().sort().join(','); return g === want.slice().sort().join(','); };
 const coreOk = { 'mdm.group': 1, 'cfg.import': 1 };   // rights named after a feature, not a table, that belong to no part
+const noPartMod = { RND: 1 };   // Drop 26: R&D belongs to no part on purpose (on once DigiTrans switches it on, whatever the product)
 const names = new Set(dict.permission.slice(1).map(r => r[0].split('.').slice(0, 2).join('.')));
-const lost = [...names].filter(f => !coreOk[f] && CORE_TABLES_.indexOf(f) < 0 && !dtPartsOfTable_(f).length && (Config.has(f) ? Config.table(f).module !== 'CORE' && Config.table(f).module !== 'C12' : true));
+const lost = [...names].filter(f => !coreOk[f] && CORE_TABLES_.indexOf(f) < 0 && !dtPartsOfTable_(f).length && (Config.has(f) ? Config.table(f).module !== 'CORE' && Config.table(f).module !== 'C12' && !noPartMod[Config.table(f).module] : true));
 check('every table a right names is CORE or in a part (' + lost.join(' ') + ')', lost.length === 0);
 ['purchase.purchase_order', 'purchase.purchase_request', 'purchase.rfq', 'purchase.vendor_contract', 'mdm.vendor'].forEach(t => check(t + ' in desk', has(t, 'desk')));
 ['purchase.goods_receipt', 'purchase.gate_entry', 'purchase.lab_sample'].forEach(t => check(t + ' in receiving', has(t, 'receiving')));

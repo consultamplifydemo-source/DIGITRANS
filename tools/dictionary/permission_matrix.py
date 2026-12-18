@@ -22,7 +22,7 @@ grant = {r[0]: r for r in rp}
 data = {
     'ver': ver,
     'depts': {'D1': 'Management', 'D2': 'Finance & Accounts', 'D3': 'Sales & Marketing', 'D4': 'Purchase & Stores',
-              'D5': 'Operations', 'D6': 'HR & Administration', '': 'Whole company'},
+              'D5': 'Operations', 'D6': 'HR & Administration', 'D7': 'Research & Development', '': 'Whole company'},
     'mods': mods,
     'roles': [{'c': r['code'], 'n': r['name'], 'd': r['department'] or '', 'l': r['authority_level'] or '', 'k': r['kind'],
                'm': r['module'] or '', 'to': r['reports_to'] or '', 'note': r['note'] or '', 'st': r['default_status'] or ''}

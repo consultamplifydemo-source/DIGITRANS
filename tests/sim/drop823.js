@@ -33,7 +33,7 @@ check('a denial until today holds for the rest of today, on the screen and in th
 const list = () => ok(api('jobroles.list', {}, boss), 'jr');
 let L = list();
 const jobs = L.roles.filter(r => r.kind === 'job');
-check('75 job roles across the departments, all off to start with', jobs.length === 75 && jobs.every(r => !r.on) && L.onCount === 0 && ['D1', 'D2', 'D3', 'D4', 'D5', 'D6'].every(d => jobs.some(r => r.dept === d)));
+check('78 job roles across the departments (Drop 26: three in R&D), all off to start with', jobs.length === 78 && jobs.every(r => !r.on) && L.onCount === 0 && ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'].every(d => jobs.some(r => r.dept === d)));
 check('the system roles are listed as always on', L.roles.filter(r => r.kind === 'system').every(r => r.on) && L.roles.some(r => r.code === 'SALES_EXEC' && r.kind === 'system'));
 check('job roles cover the industry modules too (kitchen, patients, fleet, service, enrolment)', ['HEAD_CHEF', 'DOCTOR', 'FLEET_MGR', 'SERVICE_MGR', 'TEACHER'].every(c => jobs.some(r => r.code === c)));
 const des = () => ok(api('designations.list', {}, boss), 'dl').rows;

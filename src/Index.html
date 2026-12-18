@@ -4918,7 +4918,7 @@ function doBounce(i) {
 /* ---------------- desktop and phone: one page ----------------
    Under 960 px wide the page is the phone layout. Wider, a side menu lists the person's tasks by department, the content
    gets room (forms in two columns, lists in two columns), and printed documents keep a page width. */
-var GROUP_ORDER = ['mywork', 'mgmt', 'sales', 'purchase', 'stores', 'ops', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];   // Drop 25.1: ops and mgmt are departments
+var GROUP_ORDER = ['mywork', 'mgmt', 'sales', 'purchase', 'stores', 'ops', 'rnd', 'accounts', 'quality', 'masters', 'hr', 'reports', 'admin'];   // Drop 25.1: ops and mgmt are departments; Drop 26: rnd
 function isWide() { return window.innerWidth >= 960; }
 /** Drop 25.1: a department the person has a dashboard in (me.dashDepts) opens on it. */
 function hasDash(g) { return !!(S.me && (S.me.dashDepts || []).indexOf(g) >= 0); }
@@ -7851,7 +7851,7 @@ function drawEmployees() {
     }).join('') + '</div>' : emptyCard('person_search', 'msg.none', 'Nothing yet')) + '</main>';
   if ($('#emp_q')) { $('#emp_q').value = q.q || ''; }
 }
-function Store_depts() { return ((S.efL || {}).departments || [{ code: 'D1', name: 'Management' }, { code: 'D2', name: 'Finance & Accounts' }, { code: 'D3', name: 'Sales & Marketing' }, { code: 'D4', name: 'Purchase & Stores' }, { code: 'D5', name: 'Operations' }, { code: 'D6', name: 'HR & Administration' }]).map(function (x) { return [x.code, x.name]; }); }
+function Store_depts() { return ((S.efL || {}).departments || [{ code: 'D1', name: 'Management' }, { code: 'D2', name: 'Finance & Accounts' }, { code: 'D3', name: 'Sales & Marketing' }, { code: 'D4', name: 'Purchase & Stores' }, { code: 'D5', name: 'Operations' }, { code: 'D6', name: 'HR & Administration' }, { code: 'D7', name: 'Research & Development' }]).map(function (x) { return [x.code, x.name]; }); }
 function newEmployee() { call('hr.lookups', {}, function (l) { S.efL = l; S.ef = { employee: null, lookups: l }; S.gateNext = ''; go('employeeForm'); }); }
 function openEmployee(id) { call('employees.get', { id: id }, function (d) { S.ef = d; S.efL = d.lookups || S.efL; if (S.page === 'employeeForm') { drawEmployeeForm(); } else go('employeeForm'); }); }
 PAGES.employeeForm = function () { drawEmployeeForm(); };
@@ -10075,7 +10075,7 @@ function otCancel(id, version) { if (!confirm(I('cancel').caption + '?')) return
 /* Drop 8.5: exits (separation, clearance, settlement), Resign, statutory returns and bonus */
 function xT(k, fb) { return T('ex.' + k, fb); }
 function sT(k, fb) { return T('st.' + k, fb); }
-var EX_DEPT = { D1: 'Management', D2: 'Accounts', D3: 'Sales', D4: 'Purchase & Stores', D5: 'Operations', D6: 'HR & Admin' };
+var EX_DEPT = { D1: 'Management', D2: 'Accounts', D3: 'Sales', D4: 'Purchase & Stores', D5: 'Operations', D6: 'HR & Admin', D7: 'R&D' };
 PAGES.exits = function () { call('exit.home', {}, function (d) { S.exh = d; if (S.exPre) { var id = S.exPre; S.exPre = null; drawExits(); exRaiseForm(id); } else drawExits(); }); };
 function exRow(s) {
   return '<button class="item" onclick="exOpen(\'' + s.id + '\')"><span class="grow"><b>' + esc(s.employee) + '</b> <span class="mono muted">' + esc(s.code) + '</span><br><span class="muted">' + esc(opt(s.kind)) + ' · ' + esc(xT('last_day', 'Last working day')) + ' ' + esc(pDate(s.lastDay)) +

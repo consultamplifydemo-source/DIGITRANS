@@ -200,6 +200,7 @@ EXTRA = [
  ("ops.trip.bill","FLT","create","Bill a trip's freight to the customer","D4"),   # Drop 21.3
  ("hr.workforce_plan.approve","WFP","approve","Approve the departments' workforce plans","D1"),   # Drop 20.5
  ("hr.feedback.management","FBK","view","Read the feedback staff send to management","D1"),   # Drop 20.6
+ ("rnd.trial.approve","RND","approve","Approve or reject an R&D trial (not one you made or saved)","D7"),   # Drop 26
 ]
 for e in EXTRA: P(*e)
 codes = [p[0] for p in perms]
@@ -281,6 +282,9 @@ def grants(role):
     for code, mod, act, desc, dept in perms:
         tbl = code.rsplit('.',1)[0] if code.count('.')==2 else '.'.join(code.split('.')[:2])
         if role == "DT_SUPER": out.add(code); continue
+        if tbl.startswith("rnd."):   # Drop 26: R&D is secret: its own job roles (by recipe), the owner and the GM; nobody else, not even the client's Super admin
+            if role in ("OWNER","GM") and (act == "view" or code == "rnd.trial.approve"): out.add(code)
+            continue
         if role == "CLIENT_SUPER":
             if code not in ("cfg.module_switch.switch","mdm.party.waive"): out.add(code)   # waivers: top management only
             continue
@@ -709,6 +713,10 @@ JOB_ROLES = [
  ("DOC_CONTROLLER","Document Controller","D6","L3","C11","HR_MGR","","C11:full", "", "", "Keeps documents and records filed and current"),
  ("IT_ADMIN","IT Administrator","D6","L2","C12","GM","SYS_ADMIN","", "", "mdm.company.edit,mdm.group_entity.create,mdm.group_entity.edit", "Users and sign-in; no company records or business documents"),
  ("TRAINING_COORD","Training Coordinator","D6","L3","TRN","HR_MGR","","TRN:full", "mdm.employee.view,mdm.designation.view", "", "Plans training: programmes, the calendar, nominations, attendance and results"),
+ # D7 research and development (Drop 26). The lab technician never sees the ingredient lines or the cost.
+ ("RND_HEAD","R&D Head","D7","L2","RND","GM","","RND:full", "rnd.trial.approve,wf.approval_request.approve", "", "Heads R&D: projects, trials, tests and shelf life; approves trials"),
+ ("RND_SCIENTIST","R&D Scientist / Formulator","D7","L3","RND","RND_HEAD","","RND:work", "", "", "Projects, trial formulations, tests and shelf-life studies"),
+ ("RND_LAB_TECH","R&D Lab Technician","D7","L4","RND","RND_HEAD","","", "rnd.project.view,rnd.spec_line.view,rnd.parameter.view,rnd.trial.view,rnd.stability_study.view,rnd.stability_point.view,rnd.test_result.view,rnd.test_result.create,rnd.test_result.edit", "rnd.trial_line.*", "Enters test and shelf-life results; never sees the ingredients or the cost"),
 ]
 JOB_CODES = [j[0] for j in JOB_ROLES]
 assert len(JOB_CODES) == len(set(JOB_CODES)) and not set(JOB_CODES) & set(r[0] for r in ROLES)
@@ -742,6 +750,7 @@ def job_grants(j):
     out -= {"wf.approval_request.view_all", "mdm.user_widget.lock"}   # Drop 25: the owner, the GM and the Super admins only, never through a base role
     out |= {"mdm.user_widget.create", "mdm.user_widget.edit"}   # Drop 25: every job role arranges its own dashboard
     if lvl in ("L1","L2","L3"): out.add("mdm.party.expiry_exception")   # Drop 17.2
+    if dept != "D7": out -= {c for c in out if c.startswith("rnd.")}   # Drop 26: R&D is secret; a job role outside R&D never gets it through its base role (DIRECTOR from the GM)
     return out
 for j in JOB_ROLES: G[j[0]] = job_grants(j)
 
@@ -927,6 +936,8 @@ UI_ACTION = [
  ("farm","agriculture","CRP","Crops and livestock","फ़सल और पशु","വിളകളും കന്നുകാലികളും"),   # Drop 21.19
  ("weighing","scale","WST","Collection and weighing","संग्रह और तौल","ശേഖരണവും തൂക്കവും"),   # Drop 21.20
  ("formulas","science","BAT","Formulas and batches","फ़ॉर्मूला और बैच","ഫോർമുലകളും ബാച്ചുകളും"),   # Drop 21.21
+ ("rnd_lab","science","RND","R&D lab","आर एंड डी लैब","ആർ ആൻഡ് ഡി ലാബ്"),   # Drop 26
+ ("grp_rnd","science","CORE","Research and development","अनुसंधान और विकास","ഗവേഷണവും വികസനവും"),
  ("send_docs","forward_to_inbox","CORE","Send documents","दस्तावेज़ भेजें","രേഖകൾ അയയ്ക്കുക"),
  ("budgets","savings","X7","Budgets","बजट","ബജറ്റുകൾ"),
  ("audit_room","policy","C1","Audit","ऑडिट","ഓഡിറ്റ്"),
@@ -7161,6 +7172,34 @@ UI_TEXT = [
  ("qb.sent_back", "Sent back: correct the bill", "वापस भेजा गया: बिल सुधारें", "തിരിച്ചയച്ചു: ബിൽ തിരുത്തുക"),
  ("qb.why_no_repay", "Why is it not repaid?", "इसे क्यों नहीं लौटाया जा रहा?", "എന്തുകൊണ്ട് തിരികെ നൽകുന്നില്ല?"),
  ("qb.why_send_back", "What is wrong with the bill?", "बिल में क्या गलत है?", "ബില്ലിൽ എന്താണ് തെറ്റ്?"),
+ # Drop 26: R&D choices (opt.<code>); running, rejected, text, active, retired, approved, on_hold, passed, draft, done, due, skipped, stopped, good, other, refrigerated, number, pass_fail were there already
+ ("opt.fertiliser","Fertiliser","उर्वरक","വളം"),
+ ("opt.biofertiliser","Biofertiliser","जैव उर्वरक","ജൈവവളം"),
+ ("opt.biopesticide","Biopesticide","जैव कीटनाशक","ജൈവ കീടനാശിനി"),
+ ("opt.insecticide","Insecticide","कीटनाशक","കീടനാശിനി"),
+ ("opt.fungicide","Fungicide","फफूंदनाशक","കുമിൾനാശിനി"),
+ ("opt.growth_promoter","Growth promoter","वृद्धि वर्धक","വളർച്ചാ ത്വരകം"),
+ ("opt.powder","Powder","पाउडर","പൊടി"),
+ ("opt.granule","Granules","दाने","തരികൾ"),
+ ("opt.liquid","Liquid","तरल","ദ്രാവകം"),
+ ("opt.wettable_powder","Wettable powder","घुलनशील पाउडर","നനയ്ക്കാവുന്ന പൊടി"),
+ ("opt.emulsion","Emulsion","इमल्शन","എമൽഷൻ"),
+ ("opt.suspension","Suspension","सस्पेंशन","സസ്പെൻഷൻ"),
+ ("opt.idea","Idea","विचार","ആശയം"),
+ ("opt.trials","Trials","परीक्षण","പരീക്ഷണങ്ങൾ"),
+ ("opt.shelf_life","Shelf life","शेल्फ़ लाइफ़","ഷെൽഫ് ലൈഫ്"),
+ ("opt.dropped","Dropped","छोड़ा गया","ഉപേക്ഷിച്ചു"),
+ ("opt.made","Made","बनाया गया","ഉണ്ടാക്കി"),
+ ("opt.testing","Testing","जाँच जारी","പരിശോധനയിൽ"),
+ ("opt.failed","Failed","असफल","പരാജയപ്പെട്ടു"),
+ ("opt.carrier","Carrier","वाहक","വാഹകം"),
+ ("opt.additive","Additive","योजक","അധിക ചേരുവ"),
+ ("opt.solvent","Solvent","विलायक","ലായകം"),
+ ("opt.ambient","Room temperature","कमरे का तापमान","മുറിയിലെ താപനില"),
+ ("opt.c25","25 °C","25 °C पर","25 °C-ൽ"),
+ ("opt.c30","30 °C","30 °C पर","30 °C-ൽ"),
+ ("opt.c40","40 °C","40 °C पर","40 °C-ൽ"),
+ ("opt.c54_accelerated","54 °C (accelerated)","54 °C (त्वरित)","54 °C (ത്വരിതം)"),
 ]
 
 # ---------------- write workbook ----------------

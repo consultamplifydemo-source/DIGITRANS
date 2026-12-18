@@ -13,7 +13,7 @@ var ROLE_ACTIONS = {
   'jobroles.rights': { fn: function (p, u) { return apiJobRoleRights_(p, u); }, any: ['mdm.role.switch', 'mdm.role.view'] },
   'jobroles.apply': { fn: function (p, u) { return apiJobRolesApply_(p, u); }, p: 'mdm.role.switch' }
 };
-var DEPT_NAMES_ = { D1: 'Management', D2: 'Finance & Accounts', D3: 'Sales & Marketing', D4: 'Purchase & Stores', D5: 'Operations', D6: 'HR & Administration' };
+var DEPT_NAMES_ = { D1: 'Management', D2: 'Finance & Accounts', D3: 'Sales & Marketing', D4: 'Purchase & Stores', D5: 'Operations', D6: 'HR & Administration', D7: 'Research & Development' };
 
 function dtRoleHolders_(roleId) {
   var now = new Date(), ids = {};

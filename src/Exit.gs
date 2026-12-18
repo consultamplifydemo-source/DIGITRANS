@@ -166,7 +166,7 @@ function apiExitHome_(p, user) {
 /** Is a clearance row one this person's department clears. */
 function dtClearMine_(user, c) {
   if (user.can('hr.exit_clearance.waive')) return true;
-  var dept = { D2: ['ACC_MGR', 'ACCOUNTANT'], D3: ['SALES_MGR'], D4: ['STORE_MGR'], D6: ['HR_MGR', 'HR_EXEC'], D1: ['OWNER', 'GM'] }[c.department_code] || [];
+  var dept = { D2: ['ACC_MGR', 'ACCOUNTANT'], D3: ['SALES_MGR'], D4: ['STORE_MGR'], D6: ['HR_MGR', 'HR_EXEC'], D1: ['OWNER', 'GM'], D7: ['RND_HEAD'] }[c.department_code] || [];
   return (user.roles || []).some(function (r) { return dept.indexOf(r) >= 0; });
 }
 function dtClearOut_(c, user) {
