@@ -5,7 +5,7 @@
  * trial lines, quantities, rates, amounts, a trial's cost or the project's target cost (dtRndSeesCost_).
  * Every action starts with dtRndOn_ (the module is on and its tables are there). Nothing here posts stock or journals.
  *
- * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification. Later drops add trials, results, studies, approval.
+ * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3). Later drops add results, studies, approval.
  */
 var RND_ACTIONS = {
   'rnd.home': { fn: function (p, u) { return apiRndHome_(p, u); } },   // its right is checked inside, after the module: RND off answers module_off
@@ -15,7 +15,15 @@ var RND_ACTIONS = {
   'rnd.params': { p: 'rnd.parameter.view', fn: function (p, u) { return apiRndParams_(p, u); } },
   'rnd.paramSave': { any: ['rnd.parameter.create', 'rnd.parameter.edit'], fn: function (p, u) { return apiRndParamSave_(p, u); } },
   'rnd.specSave': { any: ['rnd.spec_line.create', 'rnd.spec_line.edit'], fn: function (p, u) { return apiRndSpecSave_(p, u); } },
-  'rnd.specRetire': { p: 'rnd.spec_line.edit', fn: function (p, u) { return apiRndSpecRetire_(p, u); } }
+  'rnd.specRetire': { p: 'rnd.spec_line.edit', fn: function (p, u) { return apiRndSpecRetire_(p, u); } },
+  'rnd.lookups': { p: 'rnd.trial_line.view', fn: function (p, u) { return apiRndLookups_(p, u); } },
+  'rnd.trialGet': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndTrialGet_(p, u); } },
+  'rnd.trialSave': { any: ['rnd.trial.create', 'rnd.trial.edit'], fn: function (p, u) { return apiRndTrialSave_(p, u); } },
+  'rnd.trialVersion': { p: 'rnd.trial.create', fn: function (p, u) { return apiRndTrialVersion_(p, u); } },
+  'rnd.trialMade': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialMade_(p, u); } },
+  'rnd.trialDrop': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndTrialDrop_(p, u); } },   // who may is checked inside: the maker, the creator or an approver
+  'rnd.trialFile': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialFile_(p, u); } },
+  'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } }
 };
 dtIndRegister_(RND_ACTIONS);
 
@@ -85,7 +93,7 @@ function apiRndHome_(p, user) {
 function apiRndProjectGet_(p, user) {
   dtRndOn_(user);
   var x = dtRndRow_('rnd.project', p.id, user), open = x.stage !== 'dropped';
-  return { project: dtRndProjectOut_(x, user), spec: dtRndSpecOf_(x.id), trials: [],
+  return { project: dtRndProjectOut_(x, user), spec: dtRndSpecOf_(x.id), trials: dtRndTrialList_(x, user),
     can: { edit: open && user.can('rnd.project.edit'), spec: open && (user.can('rnd.spec_line.create') || user.can('rnd.spec_line.edit')), trial: open && user.can('rnd.trial.create'), stage: user.can('rnd.project.edit') && x.stage !== 'dropped' && x.stage !== 'approved' } };
 }
 /**
@@ -98,8 +106,9 @@ function apiRndProjectSave_(p, user) {
   var x = p.id ? dtRndRow_('rnd.project', p.id, user) : null, errs = [];
   if (!user.can(x ? 'rnd.project.edit' : 'rnd.project.create')) throw new DtError('no_access', 'msg.no_access');
   if (x && x.stage === 'dropped') throw new DtError('invalid', 'This project is ' + dtRndWord_(x.stage) + ': it cannot be changed');
-  var row = { name: dtRndText_(p.name), product_type: dtRndText_(p.productType), form: dtRndText_(p.form), objective: dtRndText_(p.objective), note: dtRndText_(p.note),
-    target_uom: dtRndText_(p.targetUom), owner_user_id: dtRndText_(p.ownerUserId) || (x ? x.owner_user_id || '' : user.id), start_on: dtRndText_(p.startOn), target_on: dtRndText_(p.targetOn) };
+  var keep = function (k, col, date) { return p[k] !== undefined ? dtRndText_(p[k]) : !x ? '' : date ? dtYmd_(x[col]) : dtRndText_(x[col]); };   // a key left out keeps what is stored; '' clears
+  var row = { name: dtRndText_(p.name), product_type: dtRndText_(p.productType), form: dtRndText_(p.form), objective: keep('objective', 'objective'), note: keep('note', 'note'),
+    target_uom: keep('targetUom', 'target_uom'), owner_user_id: dtRndText_(p.ownerUserId) || (x ? x.owner_user_id || '' : user.id), start_on: keep('startOn', 'start_on', true), target_on: keep('targetOn', 'target_on', true) };
   if (!row.name) errs.push({ field: 'name', message: 'Enter the name of the project' });
   if (dtRndChoices_('rnd.project', 'product_type').indexOf(row.product_type) < 0) errs.push({ field: 'productType', message: 'Pick the kind of product' });
   if (dtRndChoices_('rnd.project', 'form').indexOf(row.form) < 0) errs.push({ field: 'form', message: 'Pick the form' });
@@ -107,7 +116,7 @@ function apiRndProjectSave_(p, user) {
   if (row.owner_user_id && !Store.get('mdm.user', row.owner_user_id)) errs.push({ field: 'ownerUserId', message: 'Pick who leads the project' });
   ['start_on', 'target_on'].forEach(function (k) { if (row[k] && (dtDateBad_(row[k]) || !dtYmd_(row[k]))) errs.push({ field: k === 'start_on' ? 'startOn' : 'targetOn', message: 'Enter a real date' }); else row[k] = dtYmd_(row[k]); });
   if (row.start_on && row.target_on && row.target_on < row.start_on) errs.push({ field: 'targetOn', message: 'The target date is before the start' });
-  if (dtRndSeesCost_(user)) {
+  if (dtRndSeesCost_(user) && (p.targetCost !== undefined || !x)) {
     var tc = dtRndNumIn_(p.targetCost);
     if (tc !== null && (isNaN(tc) || tc < 0)) errs.push({ field: 'targetCost', message: 'Enter the target cost as a number' }); else row.target_cost = tc === null ? '' : tc;
   }
@@ -224,4 +233,229 @@ function apiRndSpecRetire_(p, user) {
     tx.log('rnd.spec_line', x.id, 'status', (keep ? 'Retired ' : 'Taken out ') + x.parameter + ': ' + reason);
   });
   return { spec: dtRndSpecOf_(pr.id) };
+}
+
+/* ---------------------------------------------------------------- 5. trials (Drop 26.3) */
+/** Units whose share of a batch can be worked out: family and size in the family's main unit. */
+var RND_UNIT_FAMILY_ = { KGS: ['mass', 1], GMS: ['mass', 0.001], LTR: ['volume', 1], MLT: ['volume', 0.001] };
+var RND_OPEN_TRIAL_ = ['draft', 'made', 'testing', 'passed', 'failed'];   // before a decision: may be dropped
+function dtRndR2_(n) { return Math.round(n * 100 + 1e-9) / 100; }
+/**
+ * The cost of one base unit of an item: its average cost in stock (value ÷ quantity over every place) when it has stock, else its last
+ * purchase rate, else its purchase rate, else 0.
+ */
+function dtRndRate_(item) {
+  var q = 0, v = 0;
+  Store.find('purchase.stock_balance', function (b) { return b.item_id === item.id; }).forEach(function (b) { q += dtNum_(b.on_hand); v += dtNum_(b.value); });
+  var r = q > 1e-9 ? v / q : dtNum_(item.last_purchase_rate) > 0 ? dtNum_(item.last_purchase_rate) : dtNum_(item.purchase_rate) > 0 ? dtNum_(item.purchase_rate) : 0;
+  return Math.round(r * 1e4) / 1e4;
+}
+/**
+ * A trial's lines worked out. lines: [{itemId, qty, uom, role, note, rate?}] (a rate given is kept: frozen lines); refuses an item not in
+ * the catalogue, a unit the item does not have, a quantity not above 0, a role not on the list (blank = other).
+ * -> {lines: [{itemId, seq, role, qty, uom, factor, rate, amount, pct, note}], total, perUnit}. amount = qty × factor × rate to the paisa;
+ * pct = the line's share of the batch, only when the batch and every line are all mass (KGS, GMS) or all volume (LTR, MLT); else null.
+ */
+function dtRndPlan_(lines, batchSize, batchUom) {
+  var errs = [], roles = dtRndChoices_('rnd.trial_line', 'role'), out = [], fam = RND_UNIT_FAMILY_[batchUom], same = !!fam;
+  if (!Array.isArray(lines) || !lines.length) errs.push({ field: 'lines', message: 'Add at least one ingredient' });
+  (Array.isArray(lines) ? lines : []).forEach(function (l, i) {
+    var f = 'lines[' + i + ']', it = l && l.itemId ? Store.get('mdm.item', String(l.itemId)) : null;
+    if (!it || it.deleted_at) { errs.push({ field: f + '.itemId', message: 'Line ' + (i + 1) + ': pick an item' }); return; }
+    var unit = null; try { unit = dtLineUnit_(it, dtRndText_(l.uom), it.base_uom); } catch (e) { errs.push({ field: f + '.uom', message: (e.errors && e.errors[0] && e.errors[0].message) || e.message }); }
+    var qty = dtRndNumIn_(l.qty);
+    if (qty === null || isNaN(qty) || qty <= 0) errs.push({ field: f + '.qty', message: it.name + ': enter a quantity above 0' });
+    var role = dtRndText_(l.role) || 'other';
+    if (roles.indexOf(role) < 0) errs.push({ field: f + '.role', message: it.name + ': pick what the item does in the formula' });
+    if (!unit || qty === null || isNaN(qty) || qty <= 0) return;
+    var rate = l.rate !== undefined && l.rate !== null && l.rate !== '' ? Number(l.rate) : dtRndRate_(it), base = qty * unit.factor, bf = RND_UNIT_FAMILY_[it.base_uom];
+    if (!bf || !fam || bf[0] !== fam[0]) same = false;
+    out.push({ itemId: it.id, seq: out.length + 1, role: role, qty: qty, uom: unit.uom, factor: unit.factor, rate: rate, amount: dtRndR2_(base * rate), pct: null, note: dtRndText_(l.note), _base: bf ? base * bf[1] : 0 });
+  });
+  var size = dtRndNumIn_(batchSize);
+  if (size === null || isNaN(size) || size <= 0) errs.push({ field: 'batchSize', message: 'Enter the batch size above 0' });
+  if (!batchUom || !Store.find('mdm.uom', function (u) { return u.code === batchUom; }).length) errs.push({ field: 'batchUom', message: 'Pick the unit of the batch' });
+  dtRndErr_(errs);
+  var total = dtRndR2_(out.reduce(function (a, l) { return a + l.amount; }, 0));
+  out.forEach(function (l) { if (same) l.pct = dtRndR2_(l._base / (size * fam[1]) * 100); delete l._base; });
+  return { lines: out, total: total, perUnit: dtRndR2_(total / size) };
+}
+/** rnd.lookups: the catalogue's items with their units, and the units, for the trial form. */
+function apiRndLookups_(p, user) {
+  dtRndOn_(user);
+  var dec = {}, convs = {};
+  Store.all('mdm.uom').forEach(function (u) { dec[u.code] = dtNum_(u.decimals); });
+  Store.find('mdm.item_uom_conversion', function (c) { return dtNum_(c.factor) > 0; }).forEach(function (c) { (convs[c.item_id] = convs[c.item_id] || []).push({ uom: c.uom_code, factor: dtNum_(c.factor), decimals: dec[c.uom_code] || 0 }); });
+  var items = Store.find('mdm.item', function (i) { return i.status !== 'inactive'; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).map(function (i) {
+    var units = [{ uom: i.base_uom, factor: 1, decimals: dec[i.base_uom] || 0 }].concat((convs[i.id] || []).filter(function (c) { return c.uom !== i.base_uom; }).sort(function (a, b) { return a.factor - b.factor; }));
+    return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom, units: units };
+  });
+  return { items: items, uoms: Store.all('mdm.uom').map(function (u) { return { code: u.code, name: u.name, decimals: dec[u.code] || 0 }; }) };
+}
+function dtRndTrialLines_(tid) { return Store.find('rnd.trial_line', function (l) { return l.trial_id === tid; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); }); }
+/** The project's trials for its page, by version; the cost per unit only for someone who sees costs. */
+function dtRndTrialList_(pr, user) {
+  var all = dtRndTrialsOf_(pr.id), byId = {}, cost = dtRndSeesCost_(user);
+  all.forEach(function (t) { byId[t.id] = t; });
+  return all.sort(function (a, b) { return Number(a.version_no) - Number(b.version_no); }).map(function (t) {
+    var o = { id: t.id, no: t.trial_no, version: Number(t.version_no), parentNo: t.parent_trial_id && byId[t.parent_trial_id] ? byId[t.parent_trial_id].trial_no : '', status: t.status,
+      madeOn: dtYmd_(t.made_on), approved: t.status === 'approved' || pr.approved_trial_id === t.id };
+    if (cost) o.costPerUnit = dtRndNumOut_(t.cost_per_unit);
+    return o;
+  });
+}
+function dtRndFiles_(t) { try { return JSON.parse(t.files || '[]') || []; } catch (e) { return []; } }
+/** rnd.trialGet {id}: the trial; its lines and cost only for someone who sees costs; parent and children; files; what the person may do. */
+function apiRndTrialGet_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.id, user), pr = dtRndRow_('rnd.project', t.project_id, user), names = dtNames_(), cost = dtRndSeesCost_(user);
+  var par = t.parent_trial_id ? Store.get('rnd.trial', t.parent_trial_id) : null, draft = t.status === 'draft', open = pr.stage !== 'dropped';
+  var trial = { id: t.id, version: Number(t.version), no: t.trial_no, versionNo: Number(t.version_no), projectId: pr.id, projectCode: pr.code, projectName: pr.name,
+    batchSize: dtRndNumOut_(t.batch_size), batchUom: t.batch_uom, method: t.method || '', changes: t.changes || '', status: t.status, madeOn: dtYmd_(t.made_on),
+    madeBy: names[t.made_by_user_id] || '', decidedBy: names[t.decided_by] || '', decidedAt: t.decided_at || '', decisionNote: t.decision_note || '' };
+  var out = { trial: trial, parent: par ? { id: par.id, no: par.trial_no, version: Number(par.version_no) } : null,
+    children: Store.find('rnd.trial', function (c) { return c.parent_trial_id === t.id; }).sort(function (a, b) { return Number(a.version_no) - Number(b.version_no); })
+      .map(function (c) { return { id: c.id, no: c.trial_no, version: Number(c.version_no), status: c.status }; }),
+    files: dtRndFiles_(t), tests: [], studies: [] };
+  if (cost) {
+    trial.costTotal = dtRndNumOut_(t.cost_total); trial.costPerUnit = dtRndNumOut_(t.cost_per_unit); trial.target = dtRndNumOut_(pr.target_cost);
+    var items = {}; Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });
+    out.lines = dtRndTrialLines_(t.id).map(function (l) {
+      var it = items[l.item_id] || {};
+      return { id: l.id, seq: Number(l.seq), itemId: l.item_id, item: it.name || '', code: it.code || '', baseUom: it.base_uom || '', role: l.role, qty: dtRndNumOut_(l.qty), uom: l.uom,
+        factor: dtUomFactor_(it, l.uom) || 1, rate: dtRndNumOut_(l.rate), amount: dtRndNumOut_(l.amount), pct: dtRndNumOut_(l.pct), note: l.note || '' };
+    });
+  }
+  var lines = user.can('rnd.trial_line.edit'), mine = t.made_by_user_id === user.id || t.created_by === user.id;
+  out.can = { edit: open && draft && user.can('rnd.trial.edit') && lines, made: open && draft && user.can('rnd.trial.edit'),
+    version: open && user.can('rnd.trial.create') && user.can('rnd.trial_line.create'),
+    drop: RND_OPEN_TRIAL_.indexOf(t.status) >= 0 && (mine || user.can('rnd.trial.approve')),
+    approve: false, reject: false, test: false, study: false,   // Drops 26.4–26.6
+    file: t.status !== 'dropped' && user.can('rnd.trial.edit') };
+  return out;
+}
+/** Write a plan's lines onto a trial: the old lines changed in place by order, new ones added, the rest taken out (soft delete). */
+function dtRndWriteLines_(tx, tid, plan) {
+  var old = dtRndTrialLines_(tid);
+  plan.lines.forEach(function (l, i) {
+    var row = { seq: l.seq, item_id: l.itemId, role: l.role, qty: l.qty, uom: l.uom, pct: l.pct === null ? '' : l.pct, rate: l.rate, amount: l.amount, note: l.note };
+    if (old[i]) tx.update('rnd.trial_line', old[i].id, row); else tx.insert('rnd.trial_line', Object.assign(row, { trial_id: tid }));
+  });
+  old.slice(plan.lines.length).forEach(function (l) { tx.update('rnd.trial_line', l.id, { deleted_at: new Date() }); });
+}
+function dtRndNextVersion_(pid) { return Store.all('rnd.trial', true).filter(function (t) { return t.project_id === pid; }).reduce(function (m, t) { return Math.max(m, Number(t.version_no) || 0); }, 0) + 1; }
+/** A new trial in the project (Tx), the project moved from idea to trials. -> its id. */
+function dtRndInsertTrial_(tx, user, pr, head, plan) {
+  var row = Object.assign(head, { project_id: pr.id, trial_no: Numbers.next(tx, user, 'rnd_trial', dtIstYmd_(dtAttNow_())), version_no: dtRndNextVersion_(pr.id), status: 'draft',
+    cost_total: plan.total, cost_per_unit: plan.perUnit });
+  var id = tx.insert('rnd.trial', row).id;
+  dtRndWriteLines_(tx, id, plan);
+  var cur = Store.get('rnd.project', pr.id);
+  if (cur.stage === 'idea') { tx.update('rnd.project', pr.id, { stage: 'trials' }); tx.log('rnd.project', pr.id, 'status', dtRndWord_('idea') + ' → ' + dtRndWord_('trials') + ': ' + row.trial_no); }
+  return id;
+}
+/**
+ * rnd.trialSave {projectId, id?, version?, batchSize, batchUom, method, changes, lines: [{itemId, qty, uom, role, note}]}: a draft, its rates
+ * taken again from the items on every save. A new trial takes the next RDT number and the project's next version number.
+ * What changed is required on a version (a trial with a parent).
+ */
+function apiRndTrialSave_(p, user) {
+  dtRndOn_(user);
+  var pr = dtRndRow_('rnd.project', p.projectId, user), x = p.id ? dtRndRow_('rnd.trial', p.id, user) : null;
+  if (!(x ? user.can('rnd.trial.edit') && user.can('rnd.trial_line.edit') : user.can('rnd.trial.create') && user.can('rnd.trial_line.create'))) throw new DtError('no_access', 'msg.no_access');
+  if (x && x.project_id !== pr.id) throw new DtError('not_found', 'Not found');
+  if (pr.stage === 'dropped') throw new DtError('invalid', 'This project is ' + dtRndWord_(pr.stage) + ': it cannot be changed');
+  if (x && x.status !== 'draft') throw new DtError('invalid', 'This trial is ' + dtRndWord_(x.status) + ': it cannot be changed (start a new version)');
+  var batchUom = dtRndText_(p.batchUom), changes = dtRndText_(p.changes), plan;
+  var noChange = x && x.parent_trial_id && !changes ? { field: 'changes', message: 'Say what changed from ' + Store.get('rnd.trial', x.parent_trial_id).trial_no } : null;   // a version says what changed
+  try { plan = dtRndPlan_(p.lines, p.batchSize, batchUom); } catch (e) { if (noChange && e.errors) e.errors.push(noChange); throw e; }
+  if (noChange) throw new DtError('invalid', 'invalid', [noChange]);
+  var head = { batch_size: dtRndNumIn_(p.batchSize), batch_uom: batchUom, method: dtRndText_(p.method), changes: changes }, id = x ? x.id : null;
+  Tx.run(x ? 'rnd_trial_edit' : 'rnd_trial_create', user, function (tx) {
+    if (!x) { id = dtRndInsertTrial_(tx, user, pr, head, plan); return; }
+    if (Store.get('rnd.trial', x.id).status !== 'draft') throw new DtError('invalid', 'This trial is no longer a draft');
+    tx.update('rnd.trial', x.id, Object.assign(head, { cost_total: plan.total, cost_per_unit: plan.perUnit }), p.version);
+    dtRndWriteLines_(tx, x.id, plan);
+  });
+  return apiRndTrialGet_({ id: id }, user);
+}
+/** rnd.trialVersion {id, changes}: a new draft from a trial, its lines (rates taken again), method and batch copied, with what changed. */
+function apiRndTrialVersion_(p, user) {
+  dtRndOn_(user);
+  if (!user.can('rnd.trial_line.create')) throw new DtError('no_access', 'msg.no_access');
+  var t = dtRndRow_('rnd.trial', p.id, user), pr = dtRndRow_('rnd.project', t.project_id, user), changes = dtRndText_(p.changes);
+  if (pr.stage === 'dropped') throw new DtError('invalid', 'This project is ' + dtRndWord_(pr.stage) + ': it cannot be changed');
+  if (!changes) throw new DtError('invalid', 'invalid', [{ field: 'changes', message: 'Say what changes in the new version' }]);
+  var plan = dtRndPlan_(dtRndTrialLines_(t.id).map(function (l) { return { itemId: l.item_id, qty: l.qty, uom: l.uom, role: l.role, note: l.note }; }), t.batch_size, t.batch_uom), id;
+  Tx.run('rnd_trial_version', user, function (tx) {
+    id = dtRndInsertTrial_(tx, user, pr, { parent_trial_id: t.id, batch_size: dtNum_(t.batch_size), batch_uom: t.batch_uom, method: t.method || '', changes: changes }, plan);
+    tx.log('rnd.trial', id, 'insert', 'New version of ' + t.trial_no + ': ' + changes);
+  });
+  return apiRndTrialGet_({ id: id }, user);
+}
+/** rnd.trialMade {id, madeOn}: a draft is made in the lab (by this person, on a day up to today); its rates stay as last saved. */
+function apiRndTrialMade_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.id, user), pr = dtRndRow_('rnd.project', t.project_id, user), on = dtRndText_(p.madeOn);
+  if (pr.stage === 'dropped') throw new DtError('invalid', 'This project is ' + dtRndWord_(pr.stage) + ': it cannot be changed');
+  if (t.status !== 'draft') throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ' already');
+  if (!on || dtDateBad_(on) || !dtYmd_(on)) throw new DtError('invalid', 'invalid', [{ field: 'madeOn', message: 'Enter the day it was made' }]);
+  on = dtYmd_(on);
+  if (on > dtIstYmd_(dtAttNow_())) throw new DtError('invalid', 'invalid', [{ field: 'madeOn', message: 'The day it was made cannot be after today' }]);
+  Tx.run('rnd_trial_made', user, function (tx) {
+    if (Store.get('rnd.trial', t.id).status !== 'draft') throw new DtError('invalid', 'This trial is no longer a draft');
+    tx.update('rnd.trial', t.id, { status: 'made', made_on: on, made_by_user_id: user.id }, p.version);
+    tx.log('rnd.trial', t.id, 'status', dtRndWord_('draft') + ' → ' + dtRndWord_('made') + ' on ' + on);
+  });
+  return apiRndTrialGet_({ id: t.id }, user);
+}
+/** rnd.trialDrop {id, reason}: before a decision, by its maker, the person who saved it first, or an approver; a reason always. */
+function apiRndTrialDrop_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.id, user), reason = dtRndText_(p.reason);
+  if (!(t.made_by_user_id === user.id || t.created_by === user.id || user.can('rnd.trial.approve'))) throw new DtError('no_access', 'Only the person who made the trial, who saved it, or an approver can drop it');
+  if (RND_OPEN_TRIAL_.indexOf(t.status) < 0) throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ': it cannot be dropped');
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
+  Tx.run('rnd_trial_drop', user, function (tx) {
+    if (RND_OPEN_TRIAL_.indexOf(Store.get('rnd.trial', t.id).status) < 0) throw new DtError('invalid', 'This trial was decided meanwhile');
+    tx.update('rnd.trial', t.id, { status: 'dropped', decided_by: user.id, decided_at: new Date(), decision_note: reason });
+    tx.log('rnd.trial', t.id, 'status', dtRndWord_(t.status) + ' → ' + dtRndWord_('dropped') + ': ' + reason);
+  });
+  return apiRndTrialGet_({ id: t.id }, user);
+}
+/** Drive folder documents › rnd › <trial no>. */
+function dtRndFolder_(trialNo) {
+  var root = dtDocsRoot_(), it = root.getFoldersByName('rnd'), rf = it.hasNext() ? it.next() : root.createFolder('rnd');
+  var m = rf.getFoldersByName(trialNo); return m.hasNext() ? m.next() : rf.createFolder(trialNo);
+}
+var RND_MAX_FILES_ = 20;
+/** rnd.trialFile {id, files: [{dataUrl, name}]}: photos and reports (PDF, JPG, PNG; 5 MB each) filed in Drive and kept on the trial. */
+function apiRndTrialFile_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.id, user), errs = [];
+  if (t.status === 'dropped') throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ': it cannot be changed');
+  var files = dtVoucherFilesIn_(p.files, errs);
+  if (!files.length && !errs.length) errs.push({ field: 'files', message: 'Attach a PDF or a photo (JPG, PNG)' });
+  if (files.length + dtRndFiles_(t).length > RND_MAX_FILES_) errs.push({ field: 'files', message: 'At most ' + RND_MAX_FILES_ + ' files on a trial' });
+  dtRndErr_(errs);
+  var made = [];
+  try {
+    var folder = dtRndFolder_(t.trial_no);
+    files.forEach(function (f) { var file = folder.createFile(Utilities.newBlob(f.bytes, f.mime, f.name.replace(/\.[a-z0-9]+$/i, '') + '.' + f.ext)); made.push({ fileId: file.getId(), name: file.getName(), mime: f.mime, kb: f.kb }); });
+    Tx.run('rnd_trial_file', user, function (tx) {
+      var cur = Store.get('rnd.trial', t.id);
+      tx.update('rnd.trial', t.id, { files: JSON.stringify(dtRndFiles_(cur).concat(made)) });
+      tx.log('rnd.trial', t.id, 'update', 'Files added: ' + made.map(function (f) { return f.name; }).join(', '));
+    });
+  } catch (e) { dtDocsTrash_(made); throw e; }
+  return { id: t.id, files: dtRndFiles_(Store.get('rnd.trial', t.id)) };
+}
+/** rnd.file {id, fileId}: a file of the trial, for anyone who sees trials; logged as an export. */
+function apiRndFile_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.id, user), a = dtRndFiles_(t).filter(function (f) { return f.fileId === p.fileId; })[0];
+  if (!a) throw new DtError('not_found', 'Not found');
+  var f; try { f = DriveApp.getFileById(a.fileId); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
+  Tx.run('rnd_file_open', user, function (tx) { tx.log('rnd.trial', t.id, 'export', 'File opened: ' + a.name); });
+  return { name: a.name, mime: a.mime, dataUrl: 'data:' + a.mime + ';base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
 }

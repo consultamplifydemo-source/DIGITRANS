@@ -49,6 +49,7 @@ var HISTORY_TABLES_ = {
   'fin.borrowing': { get: 'fin.borrowing.view', lines: [['fin.borrowing_txn', 'borrowing_id']] },
   'fin.investment': { get: 'fin.investment.view', lines: [['fin.investment_txn', 'investment_id']] },
   'rnd.project': { get: 'rnd.project.view', lines: [['rnd.spec_line', 'project_id']] },   // Drop 26
+  'rnd.trial': { get: 'rnd.trial.view', lines: [['rnd.trial_line', 'trial_id'], ['rnd.test_result', 'trial_id']] },   // Drop 26.3
   // screens whose get checks inside (no right of its own): the get's rule decides
   'fin.expense_claim': { get: null, may: function (u, r) { return dtEclMay_(r, u); }, lines: [['fin.expense_claim_line', 'expense_claim_id']] },
   'fin.budget': { get: null, may: function (u, r) { if (!dtBudOn_(u)) return false; var sc = dtBudScope_(u); return sc.all || (!!r.cost_centre_id && !!sc.ids[r.cost_centre_id]); }, lines: [['fin.budget_line', 'budget_id'], ['fin.budget_transfer', 'budget_id']] }

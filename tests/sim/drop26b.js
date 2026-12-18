@@ -48,6 +48,15 @@ pr = ok(api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-p
 check('the R&D Head edits it: target ₹150, the note kept', pr.targetCost === 150 && pr.note === 'Pilot for the Kerala market', pr);
 r = api('rnd.projectSave', { id: pid, version: 1, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder' }, sona);
 check('a save from an old copy is refused', !r.ok && code(r) === 'changed', r);
+r = api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder', startOn: '2026-02-31' }, hari);
+check('a start date that is not a real day is refused', !r.ok && /startOn/.test(err(r)), err(r));
+r = api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder', startOn: '2026-12-10', targetOn: '2026-11-30' }, hari);
+check('a target date before the start is refused', !r.ok && /targetOn/.test(err(r)), err(r));
+pr = ok(api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder', startOn: '2026-12-01', targetOn: '2027-03-31' }, hari), 'dates').project;
+check('the dates are saved; what was left out is kept (objective, note, unit, target cost)', pr.startOn === '2026-12-01' && pr.targetOn === '2027-03-31' && pr.objective === 'A neem-based wettable powder against sucking pests' && pr.note === 'Pilot for the Kerala market' && pr.targetUom === 'KGS' && pr.targetCost === 150, pr);
+pr = ok(api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder', note: '' }, hari), 'clear').project;
+check('an empty note sent clears it; the dates stay', pr.note === '' && pr.startOn === '2026-12-01' && pr.targetOn === '2027-03-31', pr);
+pr = ok(api('rnd.projectSave', { id: pid, version: pr.version, name: 'Neem bio-pesticide', productType: 'biopesticide', form: 'wettable_powder', note: 'Pilot for the Kerala market' }, hari), 'note back').project;
 
 // ---- the parameter library
 let pl = ok(api('rnd.params', {}, sona), 'params');
