@@ -1104,6 +1104,7 @@ function apiEditLog_(p, user) {
   var names = {}, hidden = {}, q = String(p.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   Store.all('mdm.user', true).forEach(function (u) { names[u.id] = u.display_name; if (dtBool_(u.is_protected) && !user.isDigiTrans) hidden[u.id] = true; });
   var all; try { all = Store.tail('wf.audit_log', q.length ? EDITLOG_TAIL_ : 200); } catch (e) { all = Store.all('wf.audit_log').slice(q.length ? -EDITLOG_TAIL_ : -200); }
+  if (typeof dtLogHidden_ === 'function') all = all.filter(function (a) { return !dtLogHidden_(user, a); });   // final review I1: no R&D row for whoever does not see R&D
   if (typeof dtLogMask_ === 'function') all = all.map(function (a) { return dtLogMask_(user, a); });   // Drop 19.78: a sealed quote's figures stay hidden, in the search too
   var rows = all.filter(function (r) { if (!q.length) return true; var t = [r.schema_table, r.action, r.after, r.before, r.reason, hidden[r.user_id] ? 'system' : names[r.user_id] || r.job_name].join(' '); if (!DT_SEES_DT_) t = dtHideDtText_(t); t = t.toLowerCase(); return q.every(function (w) { return t.indexOf(w) >= 0; }); }).reverse().slice(0, 200);
   return rows.map(function (r) {

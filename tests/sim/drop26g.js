@@ -86,6 +86,19 @@ const t3 = rnd.trial(c, { made: true }).trial.id; first(t3);
 ok(api('rnd.approve', { id: t3 }, dt), 'dt approves');
 check('approved by the DigiTrans account reads System for Hari', ok(run('rnd_trials'), 'x').rows.filter(x => x.trial === Store.get('rnd.trial', t3).trial_no)[0].approved_by === 'System');
 
+// ---- final review I2: statuses and grades in the lab's own words (rnd.s_*), never the shared opt. words (opt.due is "payable" in
+// Hindi and Malayalam, opt.rejected "Turned down"): the columns say so, the page draws them with rndWord, the PDF in the lab's words
+const kinds = (id, k) => (ok(run(id), id).columns.filter(x => x.k === k)[0] || {}).kind;
+check('the status and grade columns are of kind rnd (the lab\'s words)', kinds('rnd_trials', 'status') === 'rnd' && kinds('rnd_results', 'grade') === 'rnd' && kinds('rnd_shelf', 'status') === 'rnd', [kinds('rnd_trials', 'status'), kinds('rnd_results', 'grade'), kinds('rnd_shelf', 'status')]);
+check('…and each register says its filters take the lab\'s words', ['rnd_trials', 'rnd_results', 'rnd_shelf'].every(id => ok(run(id), id).words === 'rnd'));
+const pdfText = (id, p) => { const d = ok(api('registers.pdf', Object.assign({ id }, p || {}), hari), 'pdf ' + id); return Buffer.from(d.dataUrl.split(',')[1], 'base64').toString('utf8'); };
+let pt = pdfText('rnd_shelf', { status: 'due', from: dtYmdAdd_(today, -60), to: dtYmdAdd_(today, 400) });
+check('the 14.03 PDF says To be checked, not Due, in its rows and its filter', /To be checked/.test(pt) && !/>Due</.test(pt), pt.match(/>(Due|To be checked)</g));
+pt = pdfText('rnd_results', { grade: 'rejected' });
+check('the 14.02 PDF says Rejected, never Turned down', /Rejected/.test(pt) && !/Turned down/.test(pt), (pt.match(/Turned down|Rejected/g) || []).slice(0, 4));
+pt = pdfText('rnd_trials', {});
+check('the 14.01 PDF says Approved and Failed', /Approved/.test(pt) && /Failed/.test(pt));
+
 // ---- RND off hides the registers
 ok(api('modules.apply', { changes: [{ code: 'RND', on: false }], reason: 'off' }, dt), 'off');
 check('with RND off the three are not listed and not run', !list(hari).some(n => /^14\./.test(n)) && !run('rnd_trials').ok);

@@ -47,9 +47,17 @@ function dtRndText_(v) { return v === undefined || v === null ? '' : String(v).t
 function dtRndNumIn_(v) { var s = dtRndText_(v).replace(/,/g, ''); if (s === '') return null; var n = Number(s); return isFinite(n) ? n : NaN; }
 /** A number column as read: blank stays null. */
 function dtRndNumOut_(v) { return v === '' || v === null || v === undefined ? null : Number(v); }
-/** A choice in the screens' words (opt.<code> first: status.dropped means Left elsewhere), small first letter as dtWordOf_ gives it. */
+/** A choice in the screens' words (opt.<code> first: status.dropped means Left elsewhere), small first letter as dtWordOf_ gives it.
+ *  The opt. captions are gathered once a call (final review M5: it went through every caption on each word); a new read of the tab
+ *  (the next call) gathers them again. */
+var DT_RND_WORDS_ = null;
 function dtRndWord_(c) {
-  var w = ''; try { Store.all('cfg.ui_text').forEach(function (x) { if (x.key === 'opt.' + c) w = x.en; }); } catch (e) { /* no captions yet */ }
+  var w = '';
+  try {
+    Store.all('cfg.ui_text', true); var rows = Store._memo['cfg.ui_text'];
+    if (!DT_RND_WORDS_ || DT_RND_WORDS_.rows !== rows) { var o = {}; (rows || []).forEach(function (x) { if (!x.deleted_at && /^opt\./.test(String(x.key))) o[x.key] = x.en; }); DT_RND_WORDS_ = { rows: rows, w: o }; }
+    w = DT_RND_WORDS_.w['opt.' + c] || '';
+  } catch (e) { /* no captions yet */ }
   if (!w) return dtWordOf_(c);
   return w.length > 1 && /[A-Z]/.test(w.charAt(1)) ? w : w.charAt(0).toLowerCase() + w.slice(1);
 }
@@ -708,18 +716,20 @@ function apiRndDue_(p, user) {
   }) };
 }
 /**
- * Nightly (job rnd): each due point of a running study, due today or earlier and not yet told, is told once to the trial's maker and every
+ * Nightly (job rnd): each due point of a running study, due today or earlier and not yet told, is told once to the trial's maker (while
+ * they still hold rnd.project.view and are active) and every
  * holder of rnd.test_result.create in the company (each person once); told_on = today. Quiet ('off') while RND is off. -> {told: points}
  */
 function dtRndNightly_(user) {
   if (user.modules.RND === false || !Config.has('rnd.stability_point')) return 'off';
   var today = dtRndToday_(), due = dtRndDuePoints_(user, today).filter(function (x) { return !x.row.told_on; });
   if (!due.length) return { told: 0 };
-  var testers = dtUsersWith_(user, 'rnd.test_result.create').map(function (u) { return u.id; });
+  var testers = dtUsersWith_(user, 'rnd.test_result.create').map(function (u) { return u.id; }), sees = {};
+  dtUsersWith_(user, 'rnd.project.view').forEach(function (u) { sees[u.id] = true; });   // final review M6: the maker only while they still see R&D
   Tx.run('rnd_told', user, function (tx) {
     due.forEach(function (x) {
       var t = Store.get('rnd.trial', x.study.trial_id), pr = Store.get('rnd.project', t.project_id), who = {};
-      [t.made_by_user_id].concat(testers).forEach(function (id) { if (id) who[id] = true; });
+      [sees[t.made_by_user_id] ? t.made_by_user_id : ''].concat(testers).forEach(function (id) { if (id) who[id] = true; });
       var body = 'Shelf-life check due: trial ' + t.trial_no + ' of ' + pr.name + ', day ' + Number(x.row.day) + ' (' + dtRndWord_(x.study.condition) + '), due on ' + dtYmd_(x.row.due_on);
       Object.keys(who).forEach(function (id) { dtNotify_(tx, id, body, 'rndTrial|rnd.trial|' + t.id); });
       tx.update('rnd.stability_point', x.row.id, { told_on: today });

@@ -126,12 +126,14 @@ function apiRegisterPdf_(p, user) {
     v = String(v); var key = 'opt.' + v; if (!capt) { capt = {}; Store.all('cfg.ui_text').forEach(function (x) { capt[x.key] = x.en; }); }
     if (capt[key]) return capt[key];
     return v.split('_').map(function (w, i) { return REG_ACRONYMS_[w] || (i ? w : w.charAt(0).toUpperCase() + w.slice(1)); }).join(' '); }, capt = null;
+  var capt0 = function () { if (!capt) sentence(''); return capt; };
   var cell = function (c, x) {
     var v = x[c.k]; if (v === null || v === undefined || v === '') return '';
     if (c.kind === 'money') return dtPdfN_(v);
     if (c.kind === 'date') return dtPdfDate_(v);
     if (c.kind === 'datetime') return dtPdfDate_(v) + ' ' + Utilities.formatDate(new Date(v), 'Asia/Kolkata', 'HH:mm');
     if (c.kind === 'status') return sentence(v);
+    if (c.kind === 'rnd') return dtRegPdfRndWord_(v, capt0());   // final review I2: an R&D status or grade in the lab's own words
     return v;
   };
   var filt = [], nameOf = {
@@ -140,8 +142,8 @@ function apiRegisterPdf_(p, user) {
     item: ['Item', function (id) { return (Store.get('mdm.item', id) || {}).name; }],
     loc: ['Place', function (id) { return dtSrPath_(dtSrLocs_(), id); }],
     cat: ['Category', function (id) { return (Store.get('mdm.item_category', id) || {}).name; }],
-    status: ['Status', sentence], days: ['Days', function (x) { return x; }],
-    kind: ['Kind', sentence], grade: ['Grade', sentence], condition: ['Condition', sentence],
+    status: ['Status', r.words === 'rnd' ? function (x) { return dtRegPdfRndWord_(x, capt0()); } : sentence], days: ['Days', function (x) { return x; }],
+    kind: ['Kind', sentence], grade: ['Grade', function (x) { return dtRegPdfRndWord_(x, capt0()); }], condition: ['Condition', sentence],
     project: ['Project', function (id) { return (Store.get('rnd.project', id) || {}).name; }], param: ['Parameter', function (id) { return (Store.get('rnd.parameter', id) || {}).name; }], person: ['Bought by', dtUserName_], asset: ['Repaired', function (x) { return x; }] };
   Object.keys(nameOf).forEach(function (k) { if (p[k]) filt.push([nameOf[k][0], nameOf[k][1](p[k]) || '']); });
   var shown = r.rows.slice(0, REG_PDF_MAX_), cut = r.rows.length > shown.length;
@@ -157,6 +159,8 @@ function apiRegisterPdf_(p, user) {
   return { name: m.file, dataUrl: 'data:application/pdf;base64,' + Utilities.base64Encode(b.getBytes()) };
 }
 
+/** Final review I2: an R&D status or grade for the register PDF: its rnd.s_ caption (English, as the PDF is), else its opt. caption, else the code. */
+function dtRegPdfRndWord_(v, capt) { v = String(v); return (capt && (capt['rnd.s_' + v] || capt['opt.' + v])) || v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' '); }
 /** Reports 8: a department as code and name (D5 · Production), never the bare code. */
 function dtRegDept_(code) { var d = Store.all('mdm.department').filter(function (x) { return x.code === code; })[0]; return d ? code + ' · ' + d.name : code || ''; }
 /** Reports 8: a table by its label in the dictionary (Purchase order), not its name (purchase.purchase_order). */
@@ -284,7 +288,7 @@ var REGISTER_FN_ = {
   },
   audit: function (f) {
     var names = dtNames_();
-    var rows = Store.find('wf.audit_log', function (a) { return f.inP(a.logged_at); }).sort(function (a, b) { return dtNum_(b.seq) - dtNum_(a.seq); }).slice(0, 2000).map(function (a) {
+    var rows = Store.find('wf.audit_log', function (a) { return f.inP(a.logged_at) && !(typeof dtLogHidden_ === 'function' && dtLogHidden_(f.user, a)); }).sort(function (a, b) { return dtNum_(b.seq) - dtNum_(a.seq); }).slice(0, 2000).map(function (a) {
       return { seq: dtNum_(a.seq), at: a.logged_at, by: names[a.user_id] || a.job_name || 'System', table: dtRegTable_(a.schema_table), action: a.action, reason: /^[a-z]+(_[a-z0-9]+)*$/.test(String(a.reason || '')) ? dtRegWord_(a.reason) : a.reason || '' };
     });
     return { columns: [C_('seq', '#', 'num'), C_('at', 'When', 'datetime'), C_('by', 'Who'), C_('table', 'Record'), C_('action', 'What', 'status'), C_('reason', 'Detail')], rows: rows };

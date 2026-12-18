@@ -34,6 +34,8 @@ const roleId = c => Store.find('mdm.role', r => r.code === c)[0].id;
 const desSave = b => ok(api('designations.save', b, dt), 'des').rows.find(x => x.title === b.title && !/^JR-/.test(x.code)).id;
 const mdD = desSave({ title: 'Managing Director', dept: 'D1', level: 'L1', role: roleId('OWNER') });
 const gmD = desSave({ title: 'General Manager', dept: 'D1', level: 'L2', reportsTo: mdD, role: roleId('GM') });
+// a group company made before Drop 26 (its module switches are copied from the first company, which has no RND row yet)
+const coB = ok(api('companies.add', { legal_name: 'Kerala Spices LLP', trade_name: 'Kerala Spices', constitution: 'llp', pan: 'AAKFK1234L', gstin: '32AAKFK1234L1Z5', state_code: '32', city: 'Kochi' }, dt), 'company B').id;
 check('before: no D7, no rnd file', !Store.find('mdm.department', d => d.code === 'D7').length && !Store.all('cfg.files').some(f => f.schema === 'rnd'));
 const snap = () => ({ user: Store.find('mdm.user', u => u.login === 'biju26@demo.in').map(u => [u.id, u.display_name, u.status, u.version]),
   item: Store.find('mdm.item', i => i.id === talc.id).map(i => [i.name, i.hsn_sac, i.base_uom, String(i.tax_code_id), i.version]),
@@ -65,6 +67,18 @@ const permOf = {}; Store.all('mdm.permission').forEach(p => { permOf[p.id] = p.c
 const rnRights = c => { const r = Store.find('mdm.role', x => x.code === c)[0]; return Store.find('mdm.role_permission', x => x.role_id === r.id && !x.deleted_at).map(x => permOf[x.permission_id]).filter(x => /^rnd\./.test(x || '')); };
 check('the lab technician holds results but no trial lines', rnRights('RND_LAB_TECH').includes('rnd.test_result.create') && !rnRights('RND_LAB_TECH').some(c => /^rnd\.trial_line\./.test(c)));
 check('the accountant and the client Super admin hold no R&D right', !rnRights('ACCOUNTANT').length && !rnRights('CLIENT_SUPER').length, [rnRights('ACCOUNTANT'), rnRights('CLIENT_SUPER')]);
+// C1 (final review): a module the catalogue gained (RND) has a switch row, off, in every company; else Modules.on leaves it undefined and every `=== false` gate stays open
+const switchOf = (c, m) => Store.acrossCompanies(() => Store.all('cfg.module_switch')).filter(r => r.company_id === c && r.module_code === m && !r.deleted_at);
+[co, coB].forEach((c, i) => check('company ' + (i + 1) + ': one RND switch row, off', switchOf(c, 'RND').length === 1 && !dtBool_(switchOf(c, 'RND')[0].is_on), switchOf(c, 'RND')));
+[co, coB].forEach((c, i) => check('company ' + (i + 1) + ': Modules.on says RND is off', Store.acrossCompanies(() => Modules.on(c)).RND === false));
+const catMods = Store.all('cfg.module').filter(m => !m.deleted_at).map(m => m.code);
+[co, coB].forEach((c, i) => check('company ' + (i + 1) + ': every catalogue module has a switch row', catMods.every(m => switchOf(c, m).length === 1), catMods.filter(m => switchOf(c, m).length !== 1)));
+const gm = signIn('gm26@demo.in', ok(api('users.save', { name: 'Gopan GM', login: 'gm26@demo.in', roles: ['GM'] }, dt), 'gm').tempPin, '614283');
+const rcode = r => (r.errors || [])[0] && r.errors[0].code;
+let rr = api('rnd.home', {}, gm); check('the GM: rnd.home answers module_off', !rr.ok && rcode(rr) === 'module_off', rr);
+check('the GM: no R&D lab tile', !ok(api('me', {}, gm), 'me gm').tiles.some(t => t.a === 'rnd_lab'));
+rr = api('rnd.home', {}, dt); check('the DigiTrans account: rnd.home answers module_off', !rr.ok && rcode(rr) === 'module_off', rr);
+check('the DigiTrans account: no R&D lab tile', !ok(api('me', {}, dt), 'me dt').tiles.some(t => t.a === 'rnd_lab'));
 check('old data untouched', JSON.stringify(snap()) === old, [old, JSON.stringify(snap())]);
 check('the accountant still signs in', api('auth.signIn', { login: 'biju26@demo.in', secret: '583920' }).ok);
 

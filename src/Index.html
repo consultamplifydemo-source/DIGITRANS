@@ -1403,6 +1403,7 @@ function xlsxCell(c, v) {
   if (v == null || v === '') return '';
   if (c.kind === 'money' || c.kind === 'num' || c.kind === 'pct') { var n = Number(String(v).replace(/,/g, '')); return isNaN(n) ? String(v) : n; }
   if (c.kind === 'status' || c.kind === 'choice') return opt(v);
+  if (c.kind === 'rnd') return rndWord(v);   // final review I2: an R&D status or grade in the lab's own words
   if (c.kind === 'datetime') { var t = new Date(v).getTime(); if (!isNaN(t)) return { t: 'n', v: (t + 19800000) / 864e5 + 25569, z: 'dd-mm-yyyy hh:mm' }; }   // Drop 22 pass 5: the time kept (India time), as on the screen
   if (c.kind === 'date' || c.kind === 'datetime') { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(isoDay(v)); return m ? { t: 'n', v: Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 + 25569, z: 'dd-mm-yyyy' } : String(v); }
   return String(v);
@@ -1428,7 +1429,7 @@ function exportMenuGet(key, get, pdf, csv) {
     (pdf ? one('pdf', 'picture_as_pdf', T('action.pdf_report', 'PDF')) : '') + (csv ? one('csv', 'csv', T('action.csv', 'Download for Excel (CSV)')) : '') + '</span></span>';
 }
 /** A cell as the CSV file shows it: choices in words, times as the screen shows them. */
-function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
+function csvVal(c, v) { if (v == null || v === '') return ''; if (c.kind === 'status' || c.kind === 'choice') return opt(v); if (c.kind === 'rnd') return rndWord(v); if (c.kind === 'datetime') return new Date(v).toLocaleString('en-IN'); if (c.kind === 'date') return isoDay(v); return v; }
 function csvExport(d) { csvDownload(d.name, d.cols.map(function (c) { return c.label; }), d.rows.map(function (r) { return r.map(function (v, i) { return csvVal(d.cols[i], v); }); })); }
 function exportToggle(key) { var m = $('#exm_' + key); if (m) m.hidden = !m.hidden; }
 function exportGo(key, how) { var e = S.exp && S.exp[key], m = $('#exm_' + key); if (m) m.hidden = true; if (!e) return; if (how === 'pdf') e.pdf(); else e.get(function (d) { if (how === 'csv') csvExport(d); else xlsxDownload(d.name, d.cols, d.rows); }); }
@@ -4491,7 +4492,7 @@ function regFilters(r, d, f) {
   if (has('to')) parts.push('<label>' + esc(has('from') ? T('field.to', 'To') : T('field.as_on', 'As on')) + '<input id="rf_to" type="date" value="' + isoDay(r.to) + '"></label>');
   if (has('vendor')) parts.push(pick('rf_v', T('field.party', 'Party'), d.vendors || [], f.vendor));   // Reports 8: only the filters a register lists
   if (has('dept')) parts.push(pick('rf_d', T('page.departments', 'Department'), (d.departments || []).map(function (x) { return { id: x.code, name: x.code + ' · ' + x.name }; }), f.dept));
-  if (has('status')) parts.push(pick('rf_st', T('field.status', 'Status'), (r.statuses || []).map(function (k) { return { id: k, name: opt(k) }; }), f.status));
+  if (has('status')) parts.push(pick('rf_st', T('field.status', 'Status'), (r.statuses || []).map(function (k) { return { id: k, name: r.words === 'rnd' ? rndWord(k) : opt(k) }; }), f.status));
   if (has('days')) parts.push('<label>' + esc(T('field.days', 'Days')) + '<input id="rf_days" inputmode="numeric" value="' + esc(f.days || '') + '"></label>');
   if (has('item')) parts.push(pick('rf_item', T('field.item', 'Item'), d.items || [], f.item));
   if (has('loc')) parts.push(pick('rf_loc', T('field.place', 'Place'), d.places || [], f.loc));
@@ -4501,7 +4502,7 @@ function regFilters(r, d, f) {
   var rd = d.rnd || {};   // Drop 26.7: the R&D registers' filters
   if (has('project')) parts.push(pick('rf_project', T('rnd.reg_project', 'Project'), rd.projects || [], f.project));
   if (has('param')) parts.push(pick('rf_param', T('rnd.reg_param', 'Parameter'), rd.params || [], f.param));
-  if (has('grade')) parts.push(pick('rf_grade', T('rnd.reg_grade', 'Result grade'), (rd.grades || []).map(function (k) { return { id: k, name: opt(k) }; }), f.grade));
+  if (has('grade')) parts.push(pick('rf_grade', T('rnd.reg_grade', 'Result grade'), (rd.grades || []).map(function (k) { return { id: k, name: rndWord(k) }; }), f.grade));
   if (has('condition')) parts.push(pick('rf_cond', T('rnd.reg_condition', 'Storage condition'), (rd.conditions || []).map(function (k) { return { id: k, name: opt(k) }; }), f.condition));
   if (has('asset')) parts.push('<label>' + esc(T('qb.asset_reg', 'Asset repaired')) + '<input id="rf_asset" value="' + esc(f.asset || '') + '"></label>');
   if (has('vehicle')) parts.push('<label>' + esc(T('field.vehicle', 'Vehicle number')) + '<input id="rf_vehicle" value="' + esc(f.vehicle || '') + '"></label>');
@@ -4520,6 +4521,7 @@ function regCell(c, x) {
   if (c.kind === 'date') return '<td>' + fdate(v) + '</td>';
   if (c.kind === 'datetime') return '<td>' + new Date(v).toLocaleString('en-IN') + '</td>';
   if (c.kind === 'status') return '<td>' + esc(opt(v)) + '</td>';
+  if (c.kind === 'rnd') return '<td>' + esc(rndWord(v)) + '</td>';   // final review I2: R&D statuses and grades in the lab's words (opt.due reads "payable" in hi and ml)
   return '<td>' + esc(v) + '</td>';
 }
 PAGES.register = function () {

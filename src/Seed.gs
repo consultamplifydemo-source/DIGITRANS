@@ -1144,7 +1144,9 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 68. Drop 26: research and development. Department D7 (shared, one row) on schema rnd; the number series RDP and RDT come with
   //     step 55 (DROP14_.series); a starter parameter library for every company that has none; the job roles and their
   //     designations come from steps 2 and 25. The module catalogue is seeded only into an empty tab, so a module the dictionary
-  //     gained since (RND) is topped up here, off (no switch row = off), with its profile defaults.
+  //     gained since (RND) is topped up here with its profile defaults, and every company gets a switch row for each catalogue
+  //     module it lacks: on only when mandatory (RND off). Without the row Modules.on leaves the module undefined and every
+  //     `=== false` gate stays open (final review C1).
   var mod68 = {}; tab('cfg', 'module').rows.forEach(function (m) { mod68[m.code] = true; });
   add('cfg', 'module', src('module').filter(function (m) { return !mod68[m.code]; }).map(function (m) {
     return { code: m.code, name: m.name, kind: m.kind, owner_dept: m.owner_dept, mandatory: dtBool_(m.mandatory), depends_on: m.depends_on ? JSON.stringify(String(m.depends_on).split(',')) : '[]' };
@@ -1152,6 +1154,12 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   var pm68 = {}, pmAdd68 = []; tab('cfg', 'profile_module').rows.forEach(function (x) { pm68[x.profile_code + '|' + x.module_code] = true; });
   src('profile_module').forEach(function (p) { String(p.default_modules).split(',').forEach(function (m) { if (m && !pm68[p.profile_code + '|' + m]) { pm68[p.profile_code + '|' + m] = true; pmAdd68.push({ profile_code: p.profile_code, module_code: m }); } }); });
   add('cfg', 'profile_module', pmAdd68);
+  var sw68 = {}; tab('cfg', 'module_switch').rows.forEach(function (x) { if (!x.deleted_at) sw68[x.company_id + '|' + x.module_code] = true; });
+  var cat68 = tab('cfg', 'module').rows.filter(function (m) { return !m.deleted_at; }), swAdd68 = [];
+  tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (c) {
+    cat68.forEach(function (m) { if (!sw68[c.id + '|' + m.code]) { sw68[c.id + '|' + m.code] = true; swAdd68.push({ company_id: c.id, module_code: m.code, is_on: dtBool_(m.mandatory), changed_by: ctx && ctx.userId || '', changed_at: new Date(), reason: 'Added by an upgrade' }); } });
+  });
+  add('cfg', 'module_switch', swAdd68);
   if (!tab('mdm', 'department').rows.some(function (d) { return d.code === 'D7'; })) add('mdm', 'department', [{ code: 'D7', name: 'Research & Development', transaction_schema: 'rnd' }]);
   if (colsBy['rnd.parameter']) {
     var par68 = {}; tab('rnd', 'parameter').rows.forEach(function (x) { par68[x.company_id] = true; });

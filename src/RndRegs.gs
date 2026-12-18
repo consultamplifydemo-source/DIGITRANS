@@ -2,6 +2,9 @@
  * Drop 26 (task 7): the R&D registers 14.01 trials, 14.02 test results, 14.03 shelf-life checks (Registers.gs lists them and runs them
  * through RND_REG_FN_; the page, Excel and PDF take the same answer). Cost and target cost are columns only for someone who sees
  * the formulation (rnd.trial_line.view); a register never holds an ingredient, a quantity or a rate.
+ * Statuses and grades are columns of kind rnd and every answer carries words: 'rnd', so the page (rndWord), Excel and the PDF
+ * (dtRegPdfRndWord_) show the lab's own words (rnd.s_*), never the shared opt. ones (final review I2: opt.due is "payable" in Hindi
+ * and Malayalam, opt.rejected "Turned down").
  */
 function dtRndRegProjects_() { var o = {}; Config.has('rnd.project') && Store.all('rnd.project').forEach(function (p) { o[p.id] = p; }); return o; }
 var RND_REG_FN_ = {
@@ -15,10 +18,10 @@ var RND_REG_FN_ = {
       o.approved_by = t.status === 'approved' ? (names[t.decided_by] || '') : '';
       return o;
     });
-    var cols = [C_('project', 'Project'), C_('trial', 'Trial'), C_('version', 'Version', 'num'), C_('made_on', 'Made on', 'date'), C_('status', 'Status', 'status')];
+    var cols = [C_('project', 'Project'), C_('trial', 'Trial'), C_('version', 'Version', 'num'), C_('made_on', 'Made on', 'date'), C_('status', 'Status', 'rnd')];
     if (cost) cols.push(C_('cost', 'Cost per unit', 'money'), C_('target', 'Target', 'money'));
     cols.push(C_('approved_by', 'Approved by'));
-    return { columns: cols, rows: rows };
+    return { columns: cols, rows: rows, words: 'rnd' };
   },
   rnd_results: function (f, user) {
     var projects = dtRndRegProjects_(), names = dtNames_(), trials = {}, specs = {}, points = {};
@@ -32,7 +35,7 @@ var RND_REG_FN_ = {
       var t = trials[r.trial_id], sl = specs[r.spec_line_id], pt = r.point_id ? points[r.point_id] : null;
       return { project: (projects[t.project_id] || {}).name || '', trial: t.trial_no, parameter: sl.parameter, day: pt ? Number(pt.day) : null, value: r.value, grade: r.grade, tested_by: names[r.tested_by_user_id] || '', tested_on: r.tested_on };
     });
-    return { columns: [C_('project', 'Project'), C_('trial', 'Trial'), C_('parameter', 'Parameter'), C_('day', 'Day (blank: first test)', 'num'), C_('value', 'Value'), C_('grade', 'Grade', 'status'), C_('tested_by', 'Tested by'), C_('tested_on', 'Tested on', 'date')], rows: rows };
+    return { columns: [C_('project', 'Project'), C_('trial', 'Trial'), C_('parameter', 'Parameter'), C_('day', 'Day (blank: first test)', 'num'), C_('value', 'Value'), C_('grade', 'Grade', 'rnd'), C_('tested_by', 'Tested by'), C_('tested_on', 'Tested on', 'date')], rows: rows, words: 'rnd' };
   },
   rnd_shelf: function (f, user) {
     var projects = dtRndRegProjects_(), trials = {}, studies = {}, today = dtRndToday_();
@@ -47,7 +50,7 @@ var RND_REG_FN_ = {
       var st = studies[x.study_id], t = trials[st.trial_id], due = dtYmd_(x.due_on), late = x.status === 'due' && due < today ? dtSrDays_(due, today) : null;
       return { project: (projects[t.project_id] || {}).name || '', trial: t.trial_no, condition: st.condition, day: Number(x.day), due_on: x.due_on, status: x.status, late: late, done_on: x.done_on || '' };
     });
-    return { columns: [C_('project', 'Project'), C_('trial', 'Trial'), C_('condition', 'Condition', 'status'), C_('day', 'Day', 'num'), C_('due_on', 'Due on', 'date'), C_('status', 'Status', 'status'), C_('late', 'Days late', 'num'), C_('done_on', 'Done on', 'date')], rows: rows };
+    return { columns: [C_('project', 'Project'), C_('trial', 'Trial'), C_('condition', 'Condition', 'status'), C_('day', 'Day', 'num'), C_('due_on', 'Due on', 'date'), C_('status', 'Status', 'rnd'), C_('late', 'Days late', 'num'), C_('done_on', 'Done on', 'date')], rows: rows, words: 'rnd' };
   }
 };
 /** The choices the R&D register filters offer, only to someone who may run an R&D register: projects, library parameters, grades, conditions. */

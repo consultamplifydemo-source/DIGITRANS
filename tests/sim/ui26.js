@@ -9,6 +9,7 @@ const rnd = require('./rnd26.js');
   ['hari', 'sona', 'lalu'].forEach(k => ok(api('user.language', { lang: 'ml' }, users[k]), 'ml ' + k));
   const t1 = rnd.trial(c, { made: true }).trial;
   [['Cell count', '2e8'], ['pH', '7.0'], ['Contamination', 'pass'], ['Moisture', '5']].forEach(x => ok(api('rnd.result', { trialId: t1.id, specLineId: S_[x[0]].id, value: x[1] }, users.lalu), 'res ' + x[0]));
+  ok(api('rnd.studyStart', { trialId: rnd.trial(c, { made: true }).trial.id, condition: 'c54_accelerated', startOn: dtIstYmd_(new Date()), days: '0,14' }, users.sona), 'study');   // final review I2: a check due today for register 14.03, on a trial of its own
   const t2 = rnd.trial(c).trial;   // a draft, saved by Sona
   const pinOf = k => ({ hari: '614', sona: '625', lalu: '636' }[k] + '608'), login = k => k + '2608@demo.in';
 
@@ -32,6 +33,14 @@ const rnd = require('./rnd26.js');
   for (const tab of ['due', 'params', 'reports']) { await p.click('#rnd_tab_' + tab); await k.wait(800); k.expect('the ' + tab + ' tab fits the phone', await k.fits()); }
   t = await k.text();
   k.expect('Reports names the three R&D registers', await p.$$eval('#app button[onclick*="openRegister(\'rnd_"]', xs => xs.length) === 3);
+  // final review I2: the registers show the lab's own words in Malayalam: a check due reads To be checked, never the shared "to pay"
+  await p.evaluate(() => openRegister('rnd_shelf')); await k.wait(1500);
+  t = await k.text();
+  k.expect('14.03 in Malayalam: the due check reads പരിശോധിക്കാനുണ്ട്, never അടയ്ക്കണം (to pay)', t.includes('പരിശോധിക്കാനുണ്ട്') && !t.includes('അടയ്ക്കണം'), t.slice(0, 600));
+  await p.evaluate(() => openRegister('rnd_results')); await k.wait(1500);
+  t = await k.text();
+  k.expect('14.02 in Malayalam: a good result reads ശരി, as on the trial', t.includes('ശരി') && !t.includes('നല്ലത്'), t.slice(0, 600));
+  await p.evaluate(() => go('rnd')); await k.wait(1000); await p.click('#rnd_tab_reports'); await k.wait(800);
   await p.click('#rnd_tab_projects'); await k.wait(800);
 
   await p.click('button[onclick*="rndOpenProject(\'' + c.project.id + '\')"]'); await k.wait(1500);
@@ -84,7 +93,7 @@ const rnd = require('./rnd26.js');
   await p.selectOption('#rss_cond', 'c40'); await p.fill('#rss_days', '0,30'); await k.wait(300);
   await p.click('#modal button[onclick="saveRndStudy()"]'); await k.wait(1500);
   t = await k.text();
-  const points = Store.find('rnd.stability_point', x => !x.deleted_at).length;
+  const points = Store.find('rnd.stability_point', x => !x.deleted_at && (Store.get('rnd.stability_study', x.study_id) || {}).trial_id === t1.id).length;   // trial 1's own (another trial has a study for 14.03)
   k.expect('the study is started: two check points across the grid, To be checked', points === 2 && (await p.$$('#rnd_grid thead th')).length === 4 && t.includes('പരിശോധിക്കാനുണ്ട്'), t.slice(-600));
   k.expect('the trial with its study fits the phone', await k.fits()); await k.shot('5-study');
 

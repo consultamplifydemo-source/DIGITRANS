@@ -143,5 +143,14 @@ check('…and it offers no Stop or Skip any more', g4.studies.filter(x => x.id =
 // ---- the edit log
 const logs = Store.find('wf.audit_log', a => [st1.id, st2.id, st3.id].indexOf(a.record_id) >= 0);
 check('the studies are in the edit log (started, stopped)', logs.some(a => a.record_id === st2.id && /Roof leaks/.test(a.reason || '')), logs.map(a => a.action + ' ' + (a.reason || '')));
+// ---- final review M6: a maker who no longer sees R&D is not reminded; the testers still are
+ok(start({ condition: 'c25', startOn: '2027-01-22', days: '0' }), 'study 5');
+const st5 = Store.find('rnd.stability_study', x => x.trial_id === tid && x.condition === 'c25')[0];
+{ const u = Store.get('mdm.user', ids.sona); ok(api('users.save', { id: ids.sona, version: u.version, name: u.display_name, login: u.login, roles: ['SALES_EXEC'] }, dt), 'sona moves to sales'); }
+clock('2027-01-22');
+const sonaBefore = notes(ids.sona, tid).length, laluBefore = notes(ids.lalu, tid).length;
+n = night();
+check('the night tells study 5 day 0', n.told === 1 && !!Store.get('rnd.stability_point', pointsOf(st5.id)[0].id).told_on, n);
+check('…to Lalu, not to Sona (now in Sales, no R&D right)', notes(ids.lalu, tid).length === laluBefore + 1 && notes(ids.sona, tid).length === sonaBefore, [notes(ids.lalu, tid).length - laluBefore, notes(ids.sona, tid).length - sonaBefore]);
 DT_NOW_ = null;
 done();

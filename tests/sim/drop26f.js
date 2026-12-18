@@ -139,11 +139,24 @@ check('Lalu: the edit log is not his, or shows no cost', !r.ok ? code(r) === 'no
 const sup = addUser(dt, 'Ravi Admin', 'sup2606@demo.in', ['CLIENT_SUPER']);
 r = api('rnd.home', {}, sup); check('the Super admin may not open the R&D lab', !r.ok && code(r) === 'no_access', r);
 check('…and has no R&D lab tile', !ok(api('me', {}, sup), 'me sup').tiles.some(t => t.a === 'rnd_lab'));
-const el = ok(api('editlog.list', {}, sup), 'el sup'), lineRows = el.filter(x => x.table === 'rnd.trial_line');
-check('the Super admin\'s edit log has the trial lines, their item, quantity, rate and amount ***', lineRows.length > 0 && lineRows.every(x => { const o = JSON.parse(x.after || '{}'); return ['item_id', 'qty', 'rate', 'amount'].every(k => !(k in o) || o[k] === '***'); }), lineRows.slice(0, 2));
-const costBad = el.filter(x => x.table === 'rnd.trial' || x.table === 'rnd.project').filter(x => [x.before, x.after].some(v => { const o = (() => { try { return JSON.parse(v || '{}') || {}; } catch (e) { return {}; } })(); return ['cost_total', 'cost_per_unit', 'target_cost'].some(k => k in o && o[k] !== '***' && o[k] !== ''); }));
-check('…and the trial\'s cost and the target cost ***', costBad.length === 0, costBad.slice(0, 2));
-clean('the Super admin: edit log', el.filter(x => /^rnd\./.test(x.table)));
+// final review I1: whoever sees no R&D (the Super admin, Accounts, auditors) finds no R&D row in the edit log, its search, the audit
+// trail, register 10.13 or the audit pack's count; R&D staff and the DigiTrans account still do (masked as above for the lab technician)
+const RND_TEXT = ['Neem bio-pesticide', 'Mix dry', 'sieve 100 mesh', 'pH corrected at packing', 'RDT/', 'RDP/', tf.files[0].fileId];
+const noRnd = (what, rows) => { const j = JSON.stringify(rows), hit = RND_TEXT.filter(w => j.indexOf(w) >= 0); check(what + ': no R&D row, no R&D text', !rows.some(x => /^rnd\./.test(x.table || '')) && hit.length === 0, hit.concat(rows.filter(x => /^rnd\./.test(x.table || '')).slice(0, 2))); };
+const acm = addUser(dt, 'Meera Accounts', 'acm2606@demo.in', ['ACC_MGR']);
+[['the Super admin', sup], ['the Accounts Manager', acm]].forEach(([who, tok]) => {
+  noRnd(who + ': edit log', ok(api('editlog.list', {}, tok), 'el ' + who));
+  ['Mix dry', 'Neem', 'rnd', 'pH', 'trial'].forEach(q => noRnd(who + ': edit log search "' + q + '"', ok(api('editlog.list', { q }, tok), 'els ' + who)));
+});
+const trA = ok(api('au.trail', { from: dtIstYmd_(dtAddDays_(new Date(), -2)), to: today }, acm), 'trail acm');
+noRnd('the Accounts Manager: audit trail', trA.rows);
+check('…and no R&D table to filter by, nor counted', !trA.tables.some(t => /^rnd\./.test(t.id)) && trA.count === trA.rows.length, trA.tables.filter(t => /^rnd\./.test(t.id)));
+const regA = api('registers.run', { id: 'audit', from: dtIstYmd_(dtAddDays_(new Date(), -2)), to: today }, acm);
+if (regA.ok) { const rl = Object.keys(Config.dd().tables).filter(t => /^rnd\./.test(t)).map(t => Config.dd().tables[t].label || t); noRnd('the Accounts Manager: register 10.13 (edit log)', regA.data.rows.map(x => ({ table: rl.indexOf(x.table) >= 0 ? 'rnd.' + x.table : x.table, reason: x.reason }))); } else check('register 10.13 answers', false, regA);
+const trH = ok(api('au.trail', { from: dtIstYmd_(dtAddDays_(new Date(), -2)), to: today }, dt), 'trail dt');
+check('…while the DigiTrans account\'s audit trail still has the R&D rows', trH.rows.some(x => /^rnd\./.test(x.table)));
+const elDtAll = ok(api('editlog.list', { q: 'Mix dry' }, dt), 'el dt q');
+check('…and the DigiTrans account finds the trial by its method', elDtAll.some(x => x.table === 'rnd.trial'));
 const elg = ok(api('editlog.list', {}, dt), 'el dt').filter(x => x.table === 'rnd.trial_line');
 check('the DigiTrans account (who sees formulations) has the trial lines unmasked', elg.some(x => { const o = JSON.parse(x.after || '{}'); return 'qty' in o && o.qty !== '***'; }));
 

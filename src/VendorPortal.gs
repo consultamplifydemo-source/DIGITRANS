@@ -119,6 +119,15 @@ function dtQuoteSealedOut_(q) {
   return { id: q.id, vendor: dtParty_(q.vendor_party_id).name, vendorId: q.vendor_party_id, status: q.status, sealed: true, submittedAt: q.submitted_at || q.created_at || '', source: q.source || 'staff',
     lines: [], landed: 0, value: 0, freight: 0, score: null, lowest: false };
 }
+/** Final review I1 (Amplify answer 1): an edit-log row of an R&D table is left out for whoever does not see R&D at all (no rnd.project.view:
+ *  the Super admin, Accounts, auditors); R&D staff, the owner, the GM and the DigiTrans account keep it (dtLogMask_ still hides a formulation
+ *  and its cost from those without rnd.trial_line.view). Used by every reader of the edit log: editlog.list, the audit trail (and the
+ *  audit pack's count), register 10.13. A notice that opens an R&D record (its link names an rnd table) counts as R&D too. */
+function dtLogHidden_(user, a) {
+  if (!a) return false;
+  var t = String(a.schema_table || ''), rnd = /^rnd\./.test(t) || (t === 'wf.notification' && /\|rnd\./.test(String(a.after || '') + ' ' + String(a.before || '')));
+  return rnd && !(user && (user.isDigiTrans || user.can('rnd.project.view')));
+}
 var SEALED_LOG_KEYS_ = ['rate', 'discount_pct', 'fx_price', 'freight', 'taxable_value', 'landed_value', 'fx_rate', 'net_rate'];
 /** An edit-log row with the figures of a sealed quote replaced by ***; any other row as it is. */
 function dtLogMask_(user, a) {
