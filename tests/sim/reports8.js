@@ -139,7 +139,7 @@ process.on('beforeExit', () => {
 
   // ---------------- figures (the DigiTrans account: every register)
   const R = {}; REGISTERS_.forEach(d => { const a = run(d[1], d[1] === 'movements' ? {} : {}); R[d[1]] = a.ok ? a.data : null; });
-  check('every register runs over the whole period', REGISTERS_.every(d => R[d[1]] || d[1] === 'movements'), REGISTERS_.filter(d => !R[d[1]] && d[1] !== 'movements').map(d => d[0] + ' ' + errOf(run(d[1]))));
+  check('every register runs over the whole period', REGISTERS_.every(d => R[d[1]] || d[1] === 'movements' || /^14\./.test(d[0])), REGISTERS_.filter(d => !R[d[1]] && d[1] !== 'movements' && !/^14\./.test(d[0])).map(d => d[0] + ' ' + errOf(run(d[1]))));
   const sum = (rows, k) => r2(rows.reduce((s, x) => s + (Number(x[k]) || 0), 0));
   const colTot = (r, k) => (r.columns.filter(c => c.k === k)[0] || {}).total;
   const bals = live('purchase.stock_balance').filter(b => Math.abs(Number(b.on_hand)) > 1e-9), stockValue = sum(bals, 'value');
@@ -201,7 +201,7 @@ process.on('beforeExit', () => {
   });
   check('every register says which filters it takes (the page shows only those)', !noFilter.length, noFilter);
   check('filters narrow each register; a period with nothing gives an empty report', !fBad.length, fBad);
-  const fnSrc = id => String((REGISTER_FN_[id] || STOCK_REG_FN_[id] || '').toString());
+  const fnSrc = id => String((REGISTER_FN_[id] || STOCK_REG_FN_[id] || RND_REG_FN_[id] || '').toString());
   const unlisted = REGISTERS_.filter(d => d[5]).map(d => ['vendor', 'dept', 'status'].filter(k => new RegExp('f\\.' + k + '\\b').test(fnSrc(d[1])) && d[5].indexOf(k) < 0).map(k => d[0] + ' ' + k)).reduce((a, b) => a.concat(b), []);
   check('no register applies a vendor, department or status filter it does not list', !unlisted.length, unlisted);
   const listed = REGISTERS_.filter(d => d[5]).map(d => ['vendor', 'dept', 'status'].filter(k => d[5].indexOf(k) >= 0 && !new RegExp('f\\.' + k + '\\b').test(fnSrc(d[1]))).map(k => d[0] + ' ' + k)).reduce((a, b) => a.concat(b), []);

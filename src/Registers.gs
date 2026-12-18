@@ -5,9 +5,9 @@
  * null for the usual purchase.registers.view) and the page shows only those; a register with a status filter takes its choices from REG_STATUS_.
  */
 var REGISTER_ACTIONS = {
-  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] },
-  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit'] }
+  'registers.list': { fn: function (p, u) { return apiRegisters_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'rnd.trial.view', 'rnd.test_result.view', 'rnd.stability_study.view'] },
+  'registers.run': { fn: function (p, u) { return apiRegisterRun_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'rnd.trial.view', 'rnd.test_result.view', 'rnd.stability_study.view'] },
+  'registers.pdf': { fn: function (p, u) { return apiRegisterPdf_(p, u); }, any: ['purchase.stock_balance.report', 'purchase.registers.view', 'wf.audit_log.view', 'sales.credit_note.view', 'fin.receipt.view', 'purchase.freight_payment.view', 'fin.refund_voucher.view', 'sales.return_disposition.view', 'wf.check_record.view', 'mdm.group_entity.edit', 'rnd.trial.view', 'rnd.test_result.view', 'rnd.stability_study.view'] }
 };
 var REGISTERS_ = [
   ['10.01', 'po', 'Purchase order register', 'All orders with status, vendor, value and delivery date', null, ['from', 'to', 'vendor', 'status']],
@@ -57,7 +57,11 @@ var REGISTERS_ = [
   ['13.07', 'batches', 'Batch-wise stock', 'Each batch held, by place, with its dates and status', 'purchase.stock_balance.report', ['item', 'loc', 'cat']],
   ['13.08', 'places', 'Place-wise stock', 'What each place holds', 'purchase.stock_balance.report', ['item', 'loc', 'cat']],
   ['13.09', 'near_expiry', 'Near expiry', 'Batches held that expire within the days asked, and those already expired', 'purchase.stock_balance.report', ['to', 'days', 'item', 'loc', 'cat']],
-  ['13.10', 'over_stock', 'Over-stock', 'Usable stock above the most to keep', 'purchase.stock_balance.report', ['item', 'cat']]
+  ['13.10', 'over_stock', 'Over-stock', 'Usable stock above the most to keep', 'purchase.stock_balance.report', ['item', 'cat']],
+  // Drop 26.7: the R&D registers (RndRegs.gs); cost and target only with rnd.trial_line.view
+  ['14.01', 'rnd_trials', 'Trials register', 'Project, trial, version, made on, status, cost per unit against target, approved by', 'rnd.trial.view', ['from', 'to', 'project', 'status']],
+  ['14.02', 'rnd_results', 'Test results', 'Every test result: trial, parameter, day, value, grade, who tested and when', 'rnd.test_result.view', ['from', 'to', 'project', 'param', 'grade']],
+  ['14.03', 'rnd_shelf', 'Shelf-life checks', 'Each shelf-life check point: condition, day, due on, status, days late', 'rnd.stability_study.view', ['from', 'to', 'project', 'condition', 'status']]
 ];
 
 function apiRegisters_(p, user) {
@@ -70,6 +74,7 @@ function apiRegisters_(p, user) {
     places: stock ? (function () { var locs = dtSrLocs_(); return Store.find('mdm.location', function (l) { return Stock.holds(l) && l.status !== 'inactive'; }).map(function (l) { return { id: l.id, name: dtSrPath_(locs, l.id) }; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); })() : [],
     categories: stock ? Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId; }).map(function (c) { return { id: c.id, name: c.name }; }) : [],
     people: has('person') ? dtQuickRegPeople_(user) : [],
+    rnd: has('project') ? dtRndRegChoices_(user) : null,
     vendors: vendors, departments: Store.all('mdm.department').map(function (d) { return { code: d.code, name: d.name }; }) };
 }
 
@@ -77,7 +82,7 @@ function apiRegisters_(p, user) {
 var REG_STATUS_ = { po: 'purchase.purchase_order.status', indents: 'purchase.purchase_request.status', vendor_status: 'mdm.vendor.status', contracts: 'purchase.vendor_contract.status',
   rfq: 'purchase.rfq.status', sampling: 'purchase.lab_sample.status', debit_notes: 'purchase.debit_note.status', jobwork: 'purchase.job_work_challan.status',
   freight: 'purchase.freight_payment.status', checks: 'wf.check_record.result', credit_notes: 'sales.credit_note.status', dispositions: 'sales.return_disposition.status',
-  quick: 'purchase.quick_purchase.status' };
+  quick: 'purchase.quick_purchase.status', rnd_trials: 'rnd.trial.status', rnd_shelf: 'rnd.stability_point.status' };
 function dtRegStatuses_(r) {
   if (!r[5] || r[5].indexOf('status') < 0 || !REG_STATUS_[r[1]]) return null;
   var k = REG_STATUS_[r[1]].split('.'), t = k[0] + '.' + k[1];
@@ -94,14 +99,15 @@ var REGISTER_PARTS_ = { '10.01': ['desk'], '10.02': ['desk'], '10.03': ['receivi
   '10.21': ['stores'], '10.22': ['desk'], '10.23': ['desk'], '10.24': ['bills'], '10.25': ['bills'], '10.26': ['bills'], '10.27': ['bills'], '10.29': ['desk'] };
 function dtRegAllowed_(r, user) {
   if (user.partsOff && dtPartsAllOff_(user.partsOff, REGISTER_PARTS_[r[0]])) return false;
+  if (r[0].indexOf('14.') === 0 && (user.modules.RND === false || !Config.has('rnd.project'))) return false;   // Drop 26.7: RND is switched off
   return r[4] ? user.can(r[4]) : r[1] === 'audit' ? user.can('wf.audit_log.view') : user.can('purchase.registers.view');
 }
 function apiRegisterRun_(p, user) {
   var def = REGISTERS_.filter(function (r) { return r[1] === p.id; })[0]; if (!def) throw new DtError('not_found', 'Not found');
   if (!dtRegAllowed_(def, user)) throw new DtError('no_access', 'msg.no_access');
   var today = dtDay_(), from = p.from ? dtDay_(p.from) : new Date(today.getFullYear(), today.getMonth(), 1), to = p.to ? dtDay_(p.to) : today;
-  var f = { user: user, from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', kind: p.kind || '', person: p.person || '', vehicle: p.vehicle || '', asset: p.asset || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
-  var fn = REGISTER_FN_[def[1]] || (typeof STOCK_REG_FN_ !== 'undefined' && STOCK_REG_FN_[def[1]]);
+  var f = { user: user, from: from, to: to, vendor: p.vendor || '', dept: p.dept || '', status: p.status || '', item: p.item || '', loc: p.loc || '', cat: p.cat || '', days: p.days || '', kind: p.kind || '', person: p.person || '', vehicle: p.vehicle || '', asset: p.asset || '', project: p.project || '', param: p.param || '', grade: p.grade || '', condition: p.condition || '', inP: function (d) { if (!d) return false; var x = dtDay_(d); return x >= from && x <= to; } };
+  var fn = REGISTER_FN_[def[1]] || (typeof STOCK_REG_FN_ !== 'undefined' && STOCK_REG_FN_[def[1]]) || (typeof RND_REG_FN_ !== 'undefined' && RND_REG_FN_[def[1]]);
   var r = fn(f, user);
   r.filters = def[5] || []; r.statuses = dtRegStatuses_(def);
   r.no = def[0]; r.title = def[2]; r.about = def[3]; r.from = from; r.to = to; r.count = r.rows.length;
@@ -135,7 +141,8 @@ function apiRegisterPdf_(p, user) {
     loc: ['Place', function (id) { return dtSrPath_(dtSrLocs_(), id); }],
     cat: ['Category', function (id) { return (Store.get('mdm.item_category', id) || {}).name; }],
     status: ['Status', sentence], days: ['Days', function (x) { return x; }],
-    kind: ['Kind', sentence], person: ['Bought by', dtUserName_], asset: ['Repaired', function (x) { return x; }] };
+    kind: ['Kind', sentence], grade: ['Grade', sentence], condition: ['Condition', sentence],
+    project: ['Project', function (id) { return (Store.get('rnd.project', id) || {}).name; }], param: ['Parameter', function (id) { return (Store.get('rnd.parameter', id) || {}).name; }], person: ['Bought by', dtUserName_], asset: ['Repaired', function (x) { return x; }] };
   Object.keys(nameOf).forEach(function (k) { if (p[k]) filt.push([nameOf[k][0], nameOf[k][1](p[k]) || '']); });
   var shown = r.rows.slice(0, REG_PDF_MAX_), cut = r.rows.length > shown.length;
   var m = { kind: 'register', title: r.title, no: r.no, date: new Date(), seller: dtPdfCo_(user.companyId, ''), sign: false, footer: '',
