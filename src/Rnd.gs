@@ -5,8 +5,8 @@
  * trial lines, quantities, rates, amounts, a trial's cost or the project's target cost (dtRndSeesCost_).
  * Every action starts with dtRndOn_ (the module is on and its tables are there). Nothing here posts stock or journals.
  *
- * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3) · 6 test results (Drop 26.4).
- * Later drops add shelf-life studies and approval.
+ * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3) · 6 test results (Drop 26.4) ·
+ * 7 shelf-life studies and reminders (Drop 26.5). Later drops add approval.
  */
 var RND_ACTIONS = {
   'rnd.home': { fn: function (p, u) { return apiRndHome_(p, u); } },   // its right is checked inside, after the module: RND off answers module_off
@@ -25,7 +25,11 @@ var RND_ACTIONS = {
   'rnd.trialDrop': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndTrialDrop_(p, u); } },   // who may is checked inside: the maker, the creator or an approver
   'rnd.trialFile': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialFile_(p, u); } },
   'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } },
-  'rnd.result': { p: 'rnd.test_result.create', fn: function (p, u) { return apiRndResult_(p, u); } }
+  'rnd.result': { p: 'rnd.test_result.create', fn: function (p, u) { return apiRndResult_(p, u); } },
+  'rnd.studyStart': { p: 'rnd.stability_study.create', fn: function (p, u) { return apiRndStudyStart_(p, u); } },
+  'rnd.studyStop': { p: 'rnd.stability_study.edit', fn: function (p, u) { return apiRndStudyStop_(p, u); } },
+  'rnd.pointSkip': { p: 'rnd.stability_point.edit', fn: function (p, u) { return apiRndPointSkip_(p, u); } },
+  'rnd.due': { p: 'rnd.stability_point.view', fn: function (p, u) { return apiRndDue_(p, u); } }
 };
 dtIndRegister_(RND_ACTIONS);
 
@@ -89,7 +93,7 @@ function apiRndHome_(p, user) {
     var ap = x.approved_trial_id ? Store.get('rnd.trial', x.approved_trial_id) : null;
     return { id: x.id, code: x.code, name: x.name, stage: x.stage, productType: x.product_type, form: x.form, trials: trials[x.id] || 0, approvedNo: ap ? ap.trial_no : '' };
   });
-  return { projects: projects, due: [], can: { project: user.can('rnd.project.create'), param: user.can('rnd.parameter.create') || user.can('rnd.parameter.edit') } };
+  return { projects: projects, due: user.can('rnd.stability_point.view') ? apiRndDue_({}, user).due : [], can: { project: user.can('rnd.project.create'), param: user.can('rnd.parameter.create') || user.can('rnd.parameter.edit') } };
 }
 /** rnd.projectGet {id}: the project, its specification (active and retired lines) and its trials (Drop 26.3). */
 function apiRndProjectGet_(p, user) {
@@ -321,7 +325,7 @@ function apiRndTrialGet_(p, user) {
   var out = { trial: trial, parent: par ? { id: par.id, no: par.trial_no, version: Number(par.version_no) } : null,
     children: Store.find('rnd.trial', function (c) { return c.parent_trial_id === t.id; }).sort(function (a, b) { return Number(a.version_no) - Number(b.version_no); })
       .map(function (c) { return { id: c.id, no: c.trial_no, version: Number(c.version_no), status: c.status }; }),
-    files: dtRndFiles_(t), tests: dtRndTests_(t.id), studies: [] };
+    files: dtRndFiles_(t), tests: dtRndTests_(t.id), studies: dtRndStudies_(t.id) };
   trial.shelfFlag = dtRndShelfFlag_(t.id);
   if (cost) {
     trial.costTotal = dtRndNumOut_(t.cost_total); trial.costPerUnit = dtRndNumOut_(t.cost_per_unit); trial.target = dtRndNumOut_(pr.target_cost);
@@ -336,7 +340,8 @@ function apiRndTrialGet_(p, user) {
   out.can = { edit: open && draft && user.can('rnd.trial.edit') && lines, made: open && draft && user.can('rnd.trial.edit'),
     version: open && user.can('rnd.trial.create') && user.can('rnd.trial_line.create'),
     drop: RND_OPEN_TRIAL_.indexOf(t.status) >= 0 && (mine || user.can('rnd.trial.approve')),
-    approve: false, reject: false, study: false,   // Drops 26.5–26.6
+    approve: false, reject: false,   // Drop 26.6
+    study: open && user.can('rnd.stability_study.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0, stopStudy: user.can('rnd.stability_study.edit'), skip: user.can('rnd.stability_point.edit'),
     test: open && user.can('rnd.test_result.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0,
     file: t.status !== 'dropped' && user.can('rnd.trial.edit') };
   return out;
@@ -558,7 +563,8 @@ function apiRndResult_(p, user) {
     var cur = Store.get('rnd.trial', t.id); status = cur.status;
     if (RND_RESULT_TRIAL_.indexOf(status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'trialId', message: 'This trial is ' + dtRndWord_(status) + ': it takes no results' }]);
     row = tx.insert('rnd.test_result', row);
-    if (pt || RND_DECIDE_TRIAL_.indexOf(status) < 0) return;
+    if (pt) { dtRndPointMaybeDone_(tx, Store.get('rnd.stability_point', pt.id), pr.id, dtRndLatest_(t.id, row)); return; }
+    if (RND_DECIDE_TRIAL_.indexOf(status) < 0) return;
     var next = dtRndFirstStatus_(pr.id, dtRndLatest_(t.id, row));
     if (next === status) return;
     tx.update('rnd.trial', t.id, { status: next });
@@ -566,4 +572,143 @@ function apiRndResult_(p, user) {
     status = next;
   });
   return { result: { id: row.id, specLineId: sl.id, pointId: pt ? pt.id : null, value: row.value, grade: row.grade, number: g.number, testedOn: on }, trialStatus: status };
+}
+
+/* ---------------------------------------------------------------- 7. shelf-life studies and reminders (Drop 26.5) */
+var RND_DAYS_MAX_ = 3650;
+function dtRndToday_() { return dtIstYmd_(dtAttNow_()); }
+/** The check days as typed ("0, 30,90") -> {days: [0,30,90]} sorted, or {error}. Whole numbers 0–3650, each once, at least one. */
+function dtRndDaysIn_(v) {
+  var parts = dtRndText_(v).split(/[\s,]+/).filter(function (x) { return x !== ''; }), seen = {}, days = [];
+  if (!parts.length) return { error: 'Enter the check days, e.g. 0,30,90,180' };
+  for (var i = 0; i < parts.length; i++) {
+    if (!/^\d+$/.test(parts[i]) || Number(parts[i]) > RND_DAYS_MAX_) return { error: parts[i] + ' is not a day: use whole numbers from 0 to ' + RND_DAYS_MAX_ };
+    var d = Number(parts[i]); if (seen[d]) return { error: 'Day ' + d + ' is there twice' };
+    seen[d] = true; days.push(d);
+  }
+  return { days: days.sort(function (a, b) { return a - b; }) };
+}
+/** The studies of a trial for its page, oldest first. */
+function dtRndStudies_(tid) {
+  if (!Config.has('rnd.stability_study')) return [];
+  return Store.find('rnd.stability_study', function (x) { return x.trial_id === tid; }).sort(function (a, b) { return String(dtYmd_(a.start_on)).localeCompare(String(dtYmd_(b.start_on))) || new Date(a.created_at) - new Date(b.created_at); })
+    .map(function (x) { return { id: x.id, version: Number(x.version), condition: x.condition, conditionNote: x.condition_note || '', startOn: dtYmd_(x.start_on), days: x.days, status: x.status, stopReason: x.stop_reason || '' }; });
+}
+/** Inside a save: a running study whose every point is done or skipped (with the changes of this save in `now`) becomes done. */
+function dtRndStudyMaybeDone_(tx, st, now) {
+  if (st.status !== 'running') return false;
+  var all = Store.find('rnd.stability_point', function (x) { return x.study_id === st.id; });
+  if (!all.length || !all.every(function (x) { var s = now[x.id] || x.status; return s === 'done' || s === 'skipped'; })) return false;
+  tx.update('rnd.stability_study', st.id, { status: 'done' });
+  tx.log('rnd.stability_study', st.id, 'status', dtRndWord_('running') + ' → ' + dtRndWord_('done'));
+  return true;
+}
+/** Inside rnd.result: the point is done once every active spec line of the project has a result there; then maybe the study. */
+function dtRndPointMaybeDone_(tx, pt, pid, latest) {
+  if (pt.status !== 'due') return;
+  var active = Store.find('rnd.spec_line', function (l) { return l.project_id === pid && l.status === 'active'; });
+  if (!active.length || !active.every(function (l) { return !!latest[l.id + '|' + pt.id]; })) return;
+  tx.update('rnd.stability_point', pt.id, { status: 'done', done_on: dtRndToday_() });
+  var now = {}; now[pt.id] = 'done';
+  dtRndStudyMaybeDone_(tx, Store.get('rnd.stability_study', pt.study_id), now);
+}
+/**
+ * rnd.studyStart {trialId, condition, conditionNote?, startOn, days}: a shelf-life study of a trial that was made (made, testing, passed,
+ * failed or approved), from startOn (not before it was made), one point a day (due on startOn + day). The project moves from idea or
+ * trials to shelf life. -> the trial's page, with studyId
+ */
+function apiRndStudyStart_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.trialId, user), pr = dtRndRow_('rnd.project', t.project_id, user), errs = [];
+  if (pr.stage === 'dropped') errs.push({ field: 'trialId', message: 'This project is ' + dtRndWord_(pr.stage) + ': it takes no shelf-life study' });
+  else if (RND_RESULT_TRIAL_.indexOf(t.status) < 0) errs.push({ field: 'trialId', message: 'This trial is ' + dtRndWord_(t.status) + (t.status === 'draft' ? ': a study starts once it is made' : ': it takes no shelf-life study') });
+  var cond = dtRndText_(p.condition), note = dtRndText_(p.conditionNote);
+  if (dtRndChoices_('rnd.stability_study', 'condition').indexOf(cond) < 0) errs.push({ field: 'condition', message: 'Pick the storage condition' });
+  else if (cond === 'other' && !note) errs.push({ field: 'conditionNote', message: 'Say what the condition is' });
+  var on = dtRndText_(p.startOn);
+  if (!on || dtDateBad_(on) || !dtYmd_(on)) errs.push({ field: 'startOn', message: 'Enter the day the study starts' });
+  else { on = dtYmd_(on); if (t.made_on && on < dtYmd_(t.made_on)) errs.push({ field: 'startOn', message: 'The study cannot start before the trial was made (' + dtYmd_(t.made_on) + ')' }); }
+  var d = dtRndDaysIn_(p.days);
+  if (d.error) errs.push({ field: 'days', message: d.error });
+  dtRndErr_(errs);
+  var id;
+  Tx.run('rnd_study_start', user, function (tx) {
+    var cur = Store.get('rnd.trial', t.id);
+    if (RND_RESULT_TRIAL_.indexOf(cur.status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'trialId', message: 'This trial is ' + dtRndWord_(cur.status) + ': it takes no shelf-life study' }]);
+    id = tx.insert('rnd.stability_study', { trial_id: t.id, condition: cond, condition_note: note, start_on: on, days: d.days.join(','), status: 'running', stop_reason: '' }).id;
+    d.days.forEach(function (day) { tx.insert('rnd.stability_point', { study_id: id, day: day, due_on: dtYmdAdd_(on, day), status: 'due', done_on: '', told_on: '', skip_reason: '' }); });
+    tx.log('rnd.trial', t.id, 'update', 'Shelf-life study: ' + dtRndWord_(cond) + (note ? ' (' + note + ')' : '') + ' from ' + on + ', days ' + d.days.join(','));
+    var stage = Store.get('rnd.project', pr.id).stage;
+    if (stage === 'idea' || stage === 'trials') { tx.update('rnd.project', pr.id, { stage: 'shelf_life' }); tx.log('rnd.project', pr.id, 'status', dtRndWord_(stage) + ' → ' + dtRndWord_('shelf_life') + ': ' + t.trial_no); }
+  });
+  var out = apiRndTrialGet_({ id: t.id }, user); out.studyId = id; return out;
+}
+/** rnd.studyStop {id, reason}: a running study is stopped; its due points are skipped with the reason. -> the trial's page */
+function apiRndStudyStop_(p, user) {
+  dtRndOn_(user);
+  var st = dtRndRow_('rnd.stability_study', p.id, user), reason = dtRndText_(p.reason);
+  if (st.status !== 'running') throw new DtError('invalid', 'This study is ' + dtRndWord_(st.status));
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the study stops' }]);
+  Tx.run('rnd_study_stop', user, function (tx) {
+    if (Store.get('rnd.stability_study', st.id).status !== 'running') throw new DtError('invalid', 'This study was changed meanwhile');
+    Store.find('rnd.stability_point', function (x) { return x.study_id === st.id && x.status === 'due'; }).forEach(function (x) { tx.update('rnd.stability_point', x.id, { status: 'skipped', skip_reason: reason }); });
+    tx.update('rnd.stability_study', st.id, { status: 'stopped', stop_reason: reason }, p.version);
+    tx.log('rnd.stability_study', st.id, 'status', dtRndWord_('running') + ' → ' + dtRndWord_('stopped') + ': ' + reason);
+  });
+  return apiRndTrialGet_({ id: st.trial_id }, user);
+}
+/** rnd.pointSkip {id, reason}: a due point of a running study is skipped; the study is done when nothing is left due. -> the trial's page */
+function apiRndPointSkip_(p, user) {
+  dtRndOn_(user);
+  var pt = dtRndRow_('rnd.stability_point', p.id, user), st = dtRndRow_('rnd.stability_study', pt.study_id, user), reason = dtRndText_(p.reason);
+  if (pt.status !== 'due') throw new DtError('invalid', 'This check point is ' + dtRndWord_(pt.status));
+  if (st.status !== 'running') throw new DtError('invalid', 'This study is ' + dtRndWord_(st.status));
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why this check is skipped' }]);
+  Tx.run('rnd_point_skip', user, function (tx) {
+    if (Store.get('rnd.stability_point', pt.id).status !== 'due') throw new DtError('invalid', 'This check point was changed meanwhile');
+    tx.update('rnd.stability_point', pt.id, { status: 'skipped', skip_reason: reason }, p.version);
+    tx.log('rnd.stability_study', st.id, 'update', 'Day ' + Number(pt.day) + ' skipped: ' + reason);
+    dtRndStudyMaybeDone_(tx, Store.get('rnd.stability_study', st.id), (function () { var o = {}; o[pt.id] = 'skipped'; return o; })());
+  });
+  return apiRndTrialGet_({ id: st.trial_id }, user);
+}
+/** Due points of the company's running studies, due on or before `until` (YYYY-MM-DD), oldest first, with their study and trial. */
+function dtRndDuePoints_(user, until) {
+  if (!Config.has('rnd.stability_point')) return [];
+  var studies = {};
+  Store.find('rnd.stability_study', function (x) { return x.company_id === user.companyId && x.status === 'running'; }).forEach(function (x) { studies[x.id] = x; });
+  return Store.find('rnd.stability_point', function (x) { return studies[x.study_id] && x.status === 'due' && dtYmd_(x.due_on) <= until; })
+    .sort(function (a, b) { return String(dtYmd_(a.due_on)).localeCompare(String(dtYmd_(b.due_on))) || Number(a.day) - Number(b.day); })
+    .map(function (x) { return { row: x, study: studies[x.study_id] }; });
+}
+/** rnd.due: the checks due this week or late: [{pointId, studyId, trialId, trialNo, projectName, condition, day, dueOn, late}], oldest first. */
+function apiRndDue_(p, user) {
+  dtRndOn_(user);
+  if (!user.can('rnd.stability_point.view')) throw new DtError('no_access', 'msg.no_access');
+  var today = dtRndToday_(), trials = {}, projects = {};
+  return { due: dtRndDuePoints_(user, dtYmdAdd_(today, 7)).map(function (x) {
+    var t = trials[x.study.trial_id] = trials[x.study.trial_id] || Store.get('rnd.trial', x.study.trial_id) || {};
+    var pr = projects[t.project_id] = projects[t.project_id] || Store.get('rnd.project', t.project_id) || {}, due = dtYmd_(x.row.due_on);
+    return { pointId: x.row.id, studyId: x.study.id, trialId: x.study.trial_id, trialNo: t.trial_no || '', projectName: pr.name || '', condition: x.study.condition, day: Number(x.row.day), dueOn: due, late: due < today };
+  }) };
+}
+/**
+ * Nightly (job rnd): each due point of a running study, due today or earlier and not yet told, is told once to the trial's maker and every
+ * holder of rnd.test_result.create in the company (each person once); told_on = today. Quiet ('off') while RND is off. -> {told: points}
+ */
+function dtRndNightly_(user) {
+  if (user.modules.RND === false || !Config.has('rnd.stability_point')) return 'off';
+  var today = dtRndToday_(), due = dtRndDuePoints_(user, today).filter(function (x) { return !x.row.told_on; });
+  if (!due.length) return { told: 0 };
+  var testers = dtUsersWith_(user, 'rnd.test_result.create').map(function (u) { return u.id; });
+  Tx.run('rnd_told', user, function (tx) {
+    due.forEach(function (x) {
+      var t = Store.get('rnd.trial', x.study.trial_id), pr = Store.get('rnd.project', t.project_id), who = {};
+      [t.made_by_user_id].concat(testers).forEach(function (id) { if (id) who[id] = true; });
+      var body = 'Shelf-life check due: trial ' + t.trial_no + ' of ' + pr.name + ', day ' + Number(x.row.day) + ' (' + dtRndWord_(x.study.condition) + '), due on ' + dtYmd_(x.row.due_on);
+      Object.keys(who).forEach(function (id) { dtNotify_(tx, id, body, 'rndTrial|rnd.trial|' + t.id); });
+      tx.update('rnd.stability_point', x.row.id, { told_on: today });
+    });
+  });
+  return { told: due.length };
 }

@@ -182,5 +182,9 @@
   "book_escalate": {
     "topic": "appointments",
     "says": "moves up|moved up"
+  },
+  "rnd": {
+    "topic": "rnd",
+    "says": "remind|reminder"
   }
 }
