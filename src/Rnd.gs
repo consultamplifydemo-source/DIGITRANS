@@ -83,7 +83,7 @@ function dtRndProjectOut_(x, user) {
   if (dtRndSeesCost_(user)) o.targetCost = dtRndNumOut_(x.target_cost);
   return o;
 }
-/** rnd.home {q}: the company's projects (every word of q in the code, name, type or form), newest first; the due checks (Drop 26.5). */
+/** rnd.home {q}: the company's projects (every word of q in the code, name, type or form), newest first, also as rows (the page's Find engine); the due checks (Drop 26.5). */
 function apiRndHome_(p, user) {
   dtRndOn_(user); if (!user.can('rnd.project.view')) throw new DtError('no_access', 'msg.no_access');
   var words = dtRndText_(p.q).toLowerCase().split(/\s+/).filter(String), trials = {};
@@ -95,7 +95,7 @@ function apiRndHome_(p, user) {
     var ap = x.approved_trial_id ? Store.get('rnd.trial', x.approved_trial_id) : null;
     return { id: x.id, code: x.code, name: x.name, stage: x.stage, productType: x.product_type, form: x.form, trials: trials[x.id] || 0, approvedNo: ap ? ap.trial_no : '' };
   });
-  return { projects: projects, due: user.can('rnd.stability_point.view') ? apiRndDue_({}, user).due : [], can: { project: user.can('rnd.project.create'), param: user.can('rnd.parameter.create') || user.can('rnd.parameter.edit') } };
+  return { projects: projects, rows: projects, due: user.can('rnd.stability_point.view') ? apiRndDue_({}, user).due : [], can: { project: user.can('rnd.project.create'), param: user.can('rnd.parameter.create') || user.can('rnd.parameter.edit') } };
 }
 /** rnd.projectGet {id}: the project, its specification (active and retired lines) and its trials (Drop 26.3). */
 function apiRndProjectGet_(p, user) {
@@ -255,9 +255,10 @@ function dtRndR2_(n) { return Math.round(n * 100 + 1e-9) / 100; }
  * The cost of one base unit of an item: its average cost in stock (value ÷ quantity over every place) when it has stock, else its last
  * purchase rate, else its purchase rate, else 0.
  */
-function dtRndRate_(item) {
+function dtRndRate_(item, held) {
   var q = 0, v = 0;
-  Store.find('purchase.stock_balance', function (b) { return b.item_id === item.id; }).forEach(function (b) { q += dtNum_(b.on_hand); v += dtNum_(b.value); });
+  if (held) { q = held[item.id] ? held[item.id].q : 0; v = held[item.id] ? held[item.id].v : 0; }   // the lookups: every item's stock read once (dtRndHeld_)
+  else Store.find('purchase.stock_balance', function (b) { return b.item_id === item.id; }).forEach(function (b) { q += dtNum_(b.on_hand); v += dtNum_(b.value); });
   var r = q > 1e-9 ? v / q : dtNum_(item.last_purchase_rate) > 0 ? dtNum_(item.last_purchase_rate) : dtNum_(item.purchase_rate) > 0 ? dtNum_(item.purchase_rate) : 0;
   return Math.round(r * 1e4) / 1e4;
 }
@@ -292,15 +293,17 @@ function dtRndPlan_(lines, batchSize, batchUom) {
   out.forEach(function (l) { if (same) l.pct = dtRndR2_(l._base / (size * fam[1]) * 100); delete l._base; });
   return { lines: out, total: total, perUnit: dtRndR2_(total / size) };
 }
-/** rnd.lookups: the catalogue's items with their units, and the units, for the trial form. */
+/** Every item's stock: {itemId: {q, v}} over every place, read once. */
+function dtRndHeld_() { var o = {}; Store.all('purchase.stock_balance').forEach(function (b) { var x = o[b.item_id] = o[b.item_id] || { q: 0, v: 0 }; x.q += dtNum_(b.on_hand); x.v += dtNum_(b.value); }); return o; }
+/** rnd.lookups: the catalogue's items with their units and today's rate (dtRndRate_: the trial form works out the cost as the save will), and the units. */
 function apiRndLookups_(p, user) {
   dtRndOn_(user);
-  var dec = {}, convs = {};
+  var dec = {}, convs = {}, held = dtRndHeld_();
   Store.all('mdm.uom').forEach(function (u) { dec[u.code] = dtNum_(u.decimals); });
   Store.find('mdm.item_uom_conversion', function (c) { return dtNum_(c.factor) > 0; }).forEach(function (c) { (convs[c.item_id] = convs[c.item_id] || []).push({ uom: c.uom_code, factor: dtNum_(c.factor), decimals: dec[c.uom_code] || 0 }); });
   var items = Store.find('mdm.item', function (i) { return i.status !== 'inactive'; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); }).map(function (i) {
     var units = [{ uom: i.base_uom, factor: 1, decimals: dec[i.base_uom] || 0 }].concat((convs[i.id] || []).filter(function (c) { return c.uom !== i.base_uom; }).sort(function (a, b) { return a.factor - b.factor; }));
-    return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom, units: units };
+    return { id: i.id, name: i.name, code: i.code || '', uom: i.base_uom, units: units, rate: dtRndRate_(i, held) };
   });
   return { items: items, uoms: Store.all('mdm.uom').map(function (u) { return { code: u.code, name: u.name, decimals: dec[u.code] || 0 }; }) };
 }

@@ -1475,6 +1475,7 @@ var FIND_SPEC_ = {
   'contract.home': { f: ['no', 'title', 'party'], say: 'title' },
   'crm.home': { f: ['name', 'contact', 'phone', 'email', 'no', 'city', 'interest'], cap: 200, say: 'name' },
   'serials.find': { f: ['no', 'item', 'place'], cap: 50, say: 'no' },
+  'rnd.home': { f: ['code', 'name', 'productType', 'stage'], cap: 500, say: 'name' },
   item: { f: ['name', 'code', 'bc'], say: 'name' }
 };
 var FIND_GEN_ = 0;   /* Drop 24.5: raised by findReset (a save, sign-in, sign-out, a company switch): an answer asked before is never kept after */
@@ -1550,7 +1551,7 @@ function findLive(d, arch) { if (arch) return d; var rows = findRows(d), live = 
    Endings that name a change as often as a read (status, resolve, open, plan, layout) are not in the pattern: those reads are listed
    in FIND_READS_, and reads that also write (marking read, a sync) in FIND_SAVES_. tests/sim/drop243.js checks every registered action. */
 var FIND_READ_RX_ = /(^|\.)(list|get|home|lookups?|find|pending|report|search|spec|info|dashboard|counts|mine|team|sources|preview|one|ref|sent|guide|topic|public|lastRates|lastPrices|credit|coming|alerts|days|slots)$|^me$/;
-var FIND_READS_ = { 'payments.open': 1, 'receipts.open': 1, 'refunds.open': 1, 'freight.open': 1, 'counts.plan': 1, 'scan.resolve': 1 };
+var FIND_READS_ = { 'payments.open': 1, 'receipts.open': 1, 'refunds.open': 1, 'freight.open': 1, 'counts.plan': 1, 'scan.resolve': 1, 'rnd.projectGet': 1, 'rnd.trialGet': 1, 'rnd.params': 1, 'rnd.due': 1 };
 var FIND_SAVES_ = { 'lab.report': 1, 'frn.report': 1, 'exit.get': 1, 'talk.get': 1, 'ann.get': 1, 'prp.list': 1 };
 function findIsRead(action) { return !!action && !FIND_SAVES_[action] && (!!FIND_READS_[action] || FIND_READ_RX_.test(action)); }
 function findForget(action) { if (!findIsRead(action)) findReset(); }
@@ -14388,6 +14389,363 @@ function saveQuickReview() {
 }
 function qbWithdraw() { var why = ask(T('qb.why_withdraw', 'Why take it back?')); if (why === null) return; call('quick.withdraw', { id: S.qv.q.id, version: S.qv.q.version, reason: why }, function () { toast(T('msg.saved', 'Saved'), 'close'); qbOpen(S.qv.q.id); }); }
 function qbUnblock() { var why = ask(T('qb.why_unblock', 'Why lift the block before the review?')); if (why === null) return; call('quick.unblock', { id: S.qv.q.id, version: S.qv.q.version, reason: why }, function () { toast(T('msg.saved', 'Saved'), 'lock_open'); qbOpen(S.qv.q.id); }); }
+// ---- Drop 26: R&D lab ----
+/* The R&D lab (module RND; server Rnd.gs, registers RndRegs.gs). Projects (Find box, stage chips), Due checks, Parameters, Reports;
+   a project page (details and stage, specification, trials by version); a trial page (lines and cost only when the server sends them,
+   files, Mark as made, the tests grid, shelf-life studies, New version, Approve, Reject, Drop: each only where the server says can.*);
+   the trial form (the item picker, any unit of the item, a live % and cost worked out as dtRndPlan_ does). Statuses are said in words
+   of their own (rndWord): elsewhere dropped means Left and a due amount is to pay. */
+REF_OPEN['rnd.trial'] = 'rndOpenTrial'; NOTICE_PAGE.rndTrial = 'rnd'; NOTICE_ICON.rndTrial = 'science';
+GROUP_COLORS.rnd = ['#E4F1F3', '#0F5E57'];
+HIST_PAGES.rndProject = function () { return S.rp && S.rp.project && ['rnd.project', S.rp.project.id]; };
+HIST_PAGES.rndTrial = function () { return S.rt && S.rt.trial && ['rnd.trial', S.rt.trial.id]; };
+var RND_FAM = { KGS: ['mass', 1], GMS: ['mass', 0.001], LTR: ['volume', 1], MLT: ['volume', 0.001] };   // as RND_UNIT_FAMILY_ in Rnd.gs
+var RND_STAGES = ['idea', 'trials', 'shelf_life', 'approved', 'on_hold', 'dropped'];
+var RND_TYPES = ['fertiliser', 'biofertiliser', 'biopesticide', 'insecticide', 'fungicide', 'growth_promoter', 'other'];
+var RND_FORMS = ['powder', 'granule', 'liquid', 'wettable_powder', 'emulsion', 'suspension', 'other'];
+var RND_ROLES = ['active', 'carrier', 'additive', 'solvent', 'other'];
+var RND_CONDS = ['ambient', 'c25', 'c30', 'c40', 'c54_accelerated', 'refrigerated', 'other'];
+var RND_KINDS = ['number', 'pass_fail', 'text'];
+/** A status, stage or grade of the lab in words. */
+function rndWord(c) {
+  var w = { idea: T('rnd.s_idea', 'Idea'), trials: T('rnd.s_trials', 'Trials'), shelf_life: T('rnd.s_shelf_life', 'Shelf-life study'), approved: T('rnd.s_approved', 'Approved'),
+    on_hold: T('rnd.s_on_hold', 'On hold'), dropped: T('rnd.s_dropped', 'Dropped'), draft: T('rnd.s_draft', 'Draft'), made: T('rnd.s_made', 'Made'), testing: T('rnd.s_testing', 'Being tested'),
+    passed: T('rnd.s_passed', 'Passed'), failed: T('rnd.s_failed', 'Failed'), rejected: T('rnd.s_rejected', 'Rejected'), running: T('rnd.s_running', 'Running'), done: T('rnd.s_done', 'Done'),
+    stopped: T('rnd.s_stopped', 'Stopped'), due: T('rnd.s_due', 'To be checked'), skipped: T('rnd.s_skipped', 'Skipped'), good: T('rnd.s_good', 'Good'), all_skipped: T('rnd.s_all_skipped', 'Done (all checks skipped)') }[c];
+  return w || opt(c);
+}
+var RND_CHIP = { approved: ['verified', 'g'], passed: ['task_alt', 'g'], good: ['check_circle', 'g'], done: ['task_alt', 'g'], failed: ['cancel', 'b'], rejected: ['cancel', 'b'],
+  dropped: ['block', 'q'], stopped: ['stop_circle', 'q'], skipped: ['redo', 'q'], all_skipped: ['redo', 'q'], on_hold: ['pause_circle', 'w'], due: ['schedule', 'w'], running: ['timelapse', 'n'],
+  draft: ['edit_note', 'q'], made: ['science', 'n'], testing: ['biotech', 'n'], idea: ['lightbulb', 'n'], trials: ['science', 'n'], shelf_life: ['timelapse', 'n'] };
+/** A chip with an icon and the word (colour is never the only sign). */
+function rndChip(c) {
+  var x = RND_CHIP[c] || ['circle', 'n'], col = { g: 'background:var(--good-bg);color:var(--good)', b: 'background:var(--bad-bg);color:var(--bad)', w: 'background:var(--warn-bg);color:#8A4B06', q: 'background:#ECEDE8;color:#4D5450', n: 'background:#E4ECF8;color:#1D4E89' }[x[1]];
+  return '<span class="chip" style="' + col + '">' + ms(x[0], 'font-size:16px') + esc(rndWord(c)) + '</span>';
+}
+function rndNum(n) { return n == null || n === '' ? '' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 4 }); }
+/** A spec line's limits in words: 6.5 – 7.5, ≥ 100000000, ≤ 8; Pass for a pass or fail check. */
+function rndLimits(l) {
+  if (l.kind === 'pass_fail') return opt('pass');
+  if (l.kind !== 'number') return '';
+  var u = l.unit ? ' ' + l.unit : '';
+  if (l.min != null && l.max != null) return rndNum(l.min) + ' – ' + rndNum(l.max) + u;
+  if (l.min != null) return '≥ ' + rndNum(l.min) + u;
+  if (l.max != null) return '≤ ' + rndNum(l.max) + u;
+  return '';
+}
+function rndOpts(list, val, blank) { return (blank ? [['', '—']] : []).concat(list.map(function (c) { return [c, opt(c)]; })); }
+/* ---- the lab: Projects · Due checks · Parameters · Reports */
+PAGES.rnd = function () { S.rndTab = S.rndTab || 'projects'; if (S.rndTab === 'params') rndParamsLoad(); else rndLoad(); };
+function rndLoad() { findCall('rnd.home', {}, 'rnd_q', function (d) { S.rnd = d; drawRnd(); }); }
+function rndTab(t) { S.rndTab = t; PAGES.rnd(); }
+function rndStageF(s) { S.rndStage = s; drawRnd(); }
+function drawRnd() {
+  var d = S.rnd || { rows: [], due: [], can: {} }, tab = S.rndTab, foc = document.activeElement && document.activeElement.id === 'rnd_q', body = '';
+  var tabs = [['projects', 'science', T('rnd.projects', 'Projects')], ['due', 'event', T('rnd.due_checks', 'Due checks') + (d.due && d.due.length ? ' ' + d.due.length : '')], ['params', 'tune', T('rnd.params', 'Parameters')], ['reports', 'summarize', T('rnd.reports', 'Reports')]];
+  if (tab === 'projects') {
+    var st = S.rndStage || '', rows = (d.rows || []).filter(function (r) { return !st || r.stage === st; });
+    body = (d.can.project ? '<button class="btn" onclick="rndProjectForm(null)">' + ms('add_circle') + esc(T('rnd.new_project', 'New project')) + '</button>' : '') +
+      '<div class="card">' + fld('rnd_q', I('find').caption, '', ' oninput="findType(rndLoad)"', 'q') + '</div>' +
+      '<div class="chips" role="group">' + [''].concat(RND_STAGES).map(function (s) { return chipOn(st === s, s ? rndWord(s) : T('rnd.all', 'All'), 'rndStageF(\'' + s + '\')'); }).join('') + '</div>' +
+      (rows.length ? '<div class="card list">' + rows.map(function (r) {
+        return rowBtn('rndOpenProject(\'' + r.id + '\')', 'science', 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r.name) + '</b><br><span class="muted">' + esc(r.code) + ' · ' + esc(opt(r.productType)) + ' · ' + r.trials + ' ' + esc(T('rnd.trials_n', 'trials')) + '</span><br>' + rndChip(r.stage) + (r.approvedNo ? ' <span class="chip on">' + ms('verified', 'font-size:16px') + esc(r.approvedNo) + '</span>' : ''), '');
+      }).join('') + '</div>' : emptyCard('science', 'rnd.no_projects', 'No projects yet'));
+  } else if (tab === 'due') {
+    body = d.due && d.due.length ? '<div class="card list">' + d.due.map(function (x) {
+      return rowBtn('rndOpenTrial(\'' + x.trialId + '\')', x.late ? 'running_with_errors' : 'event', x.late ? 'var(--bad-bg)' : 'var(--brand-tint)', x.late ? 'var(--bad)' : 'var(--brand)', '<b>' + esc(x.trialNo) + '</b> · ' + esc(x.projectName) + '<br><span class="muted">' + esc(T('rnd.day', 'Day')) + ' ' + x.day + ' · ' + esc(opt(x.condition)) + '</span><br>' +
+        (x.late ? '<span class="chip" style="background:var(--bad-bg);color:var(--bad)">' + ms('schedule', 'font-size:16px') + esc(T('rnd.late', 'Late')) + ' · ' + esc(fdate(x.dueOn)) + '</span>' : '<span class="chip">' + ms('event', 'font-size:16px') + esc(T('rnd.due_on', 'Due on')) + ' ' + esc(fdate(x.dueOn)) + '</span>'), '');
+    }).join('') + '</div>' : emptyCard('event_available', 'rnd.no_due', 'No checks due this week');
+  } else if (tab === 'params') {
+    var pd = S.rndPar || { params: [], can: {} };
+    body = (pd.can.create ? '<button class="btn" onclick="rndParamForm(-1)">' + ms('add_circle') + esc(T('rnd.new_param', 'Add a parameter')) + '</button>' : '') +
+      (pd.params.length ? '<div class="card list">' + pd.params.map(function (x, i) {
+        var txt = '<b>' + esc(x.name) + '</b>' + (x.unit ? ' (' + esc(x.unit) + ')' : '') + '<br><span class="muted">' + esc(opt(x.kind)) + (x.method ? ' · ' + esc(x.method) : '') + '</span>' + (x.status !== 'active' ? '<br><span class="chip">' + ms('archive', 'font-size:16px') + esc(T('rnd.retired', 'No longer used')) + '</span>' : '');
+        return pd.can.edit ? rowBtn('rndParamForm(' + i + ')', 'tune', 'var(--brand-tint)', 'var(--brand)', txt, '') : '<div class="item">' + ms('tune') + '<span class="grow">' + txt + '</span></div>';
+      }).join('') + '</div>' : emptyCard('tune', 'rnd.no_params', 'No parameters yet'));
+  } else {
+    body = '<div class="card list">' + [['rnd_trials', 'science', T('rnd.reg_trials', 'Trials register')], ['rnd_results', 'biotech', T('rnd.reg_results', 'Test results')], ['rnd_shelf', 'timelapse', T('rnd.reg_shelf', 'Shelf-life checks')]].map(function (r) {
+      return rowBtn('openRegister(\'' + r[0] + '\')', r[1], 'var(--brand-tint)', 'var(--brand)', '<b>' + esc(r[2]) + '</b>', '');
+    }).join('') + '</div>';
+  }
+  var html = bar(I('rnd_lab').caption, 'science', true) + '<main><div class="chips" role="group">' + tabs.map(function (x) { return '<button id="rnd_tab_' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '" onclick="rndTab(\'' + x[0] + '\')">' + ms(x[1], 'font-size:20px') + esc(x[2]) + '</button>'; }).join('') + '</div>' + body + '</main>';
+  var kept = tab === 'projects' ? findPaint(html, 'rnd_q') : ($('#app').innerHTML = html, true);
+  if (!kept && foc && $('#rnd_q')) { $('#rnd_q').focus(); }
+}
+/* ---- the parameter library */
+function rndParamsLoad() { call('rnd.params', {}, function (d) { S.rndPar = d; if (!S.rnd) S.rnd = { rows: [], due: [], can: {} }; drawRnd(); }); }
+function rndParamForm(i) {
+  var x = i >= 0 ? S.rndPar.params[i] : { name: '', unit: '', kind: '', method: '', status: 'active' }; S.rndParEd = i >= 0 ? x : null;
+  openModal(i >= 0 ? x.name : T('rnd.new_param', 'Add a parameter'), 'tune', fld('rpa_name', T('rnd.param_name', 'What is tested'), x.name, '', 'name') + '<div class="form2">' + fld('rpa_unit', T('field.unit', 'Unit'), x.unit, '', 'unit') +
+    sel('rpa_kind', T('rnd.kind', 'Kind of result'), rndOpts(RND_KINDS, x.kind, !x.kind), x.kind, 'kind') + '</div>' + fld('rpa_method', T('rnd.usual_method', 'Usual method'), x.method, '', 'method') +
+    (i >= 0 ? sel('rpa_status', T('field.status', 'Status'), [['active', T('rnd.in_use', 'In use')], ['retired', T('rnd.retired', 'No longer used')]], x.status, 'status') : '') +
+    '<button class="btn" onclick="saveRndParam()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+}
+function saveRndParam() {
+  var x = S.rndParEd || {};
+  call('rnd.paramSave', { id: x.id || null, version: x.version, name: v('rpa_name'), unit: v('rpa_unit'), kind: v('rpa_kind'), method: v('rpa_method'), status: x.id ? v('rpa_status') : 'active' }, function (d) {
+    closeModal(); S.rndPar.params = d.params; drawRnd(); toast(T('msg.saved', 'Saved'), 'tune');
+  });
+}
+/* ---- a project */
+function rndOpenProject(id) { call('rnd.projectGet', { id: id }, function (d) { S.rp = d; S.rpStale = false; go('rndProject'); }); }
+PAGES.rndProject = function () {
+  var d = S.rp; if (!d) { go('rnd', true); return; }
+  if (S.rpStale) { S.rpStale = false; call('rnd.projectGet', { id: d.project.id }, function (x) { S.rp = x; if (S.page === 'rndProject') drawRndProject(); }); }
+  drawRndProject();
+};
+function drawRndProject() {
+  var d = S.rp, p = d.project, c = d.can, cost = p.targetCost !== undefined;
+  var head = '<div class="card list"><div class="row" style="flex-wrap:wrap;gap:6px"><b class="grow">' + esc(p.name) + '</b>' + rndChip(p.stage) + '</div><span class="muted">' + esc(p.code) + ' · ' + esc(opt(p.productType)) + ' · ' + esc(opt(p.form)) + '</span>' +
+    (p.objective ? '<span>' + esc(p.objective) + '</span>' : '') +
+    (p.owner ? kv(T('rnd.lead', 'Leads it'), esc(p.owner)) : '') + (p.startOn ? kv(T('rnd.start_on', 'Started on'), esc(fdate(p.startOn))) : '') + (p.targetOn ? kv(T('rnd.target_on', 'Target date'), esc(fdate(p.targetOn))) : '') +
+    (cost && p.targetCost != null ? kv(T('rnd.target_cost', 'Target cost'), esc(money(p.targetCost) + (p.targetUom ? ' / ' + p.targetUom : ''))) : '') +
+    (p.approvedNo ? kv(T('rnd.approved_trial', 'Approved trial'), ms('verified', 'font-size:16px;color:var(--good)') + esc(p.approvedNo)) : '') +
+    (p.stageReason && (p.stage === 'on_hold' || p.stage === 'dropped') ? '<span class="muted">' + ms('info', 'font-size:16px') + ' ' + esc(p.stageReason) + '</span>' : '') + '</div>';
+  var acts = '<div class="row wrap">' + (c.edit ? '<button class="btn ghost" onclick="rndProjectForm(S.rp.project)">' + ms('edit') + esc(T('rnd.edit_project', 'Change the details')) + '</button>' : '') +
+    (c.stage ? (p.stage === 'on_hold' ? '<button class="btn ghost" onclick="rndStage(\'trials\')">' + ms('play_circle') + esc(T('rnd.resume', 'Resume')) + '</button>' : '<button class="btn ghost" onclick="rndStage(\'on_hold\')">' + ms('pause_circle') + esc(T('rnd.hold', 'Put on hold')) + '</button>') +
+      '<button class="btn ghost" onclick="rndStage(\'dropped\')">' + ms('block') + esc(T('rnd.drop_project', 'Drop the project')) + '</button>' : '') + '</div>';
+  var spec = '<div class="card list"><b class="row">' + ms('rule') + esc(T('rnd.spec', 'Specification')) + '</b>' + (d.spec.length ? d.spec.map(function (l, i) {
+    var txt = '<b>' + esc(l.parameter) + '</b>' + (l.unit ? ' (' + esc(l.unit) + ')' : '') + '<br><span class="muted">' + esc([rndLimits(l), l.target ? T('rnd.target', 'Target') + ' ' + l.target : '', l.method].filter(Boolean).join(' · ')) + '</span><br>' +
+      (l.mandatory ? '<span class="chip on">' + ms('priority_high', 'font-size:16px') + esc(T('rnd.mandatory', 'Must pass')) + '</span>' : '<span class="chip">' + esc(T('rnd.optional', 'Optional')) + '</span>') + (l.status !== 'active' ? ' <span class="chip">' + ms('archive', 'font-size:16px') + esc(T('rnd.retired', 'No longer used')) + '</span>' : '');
+    return c.spec && l.status === 'active' ? rowBtn('rndSpecForm(' + i + ')', 'rule', 'var(--brand-tint)', 'var(--brand)', txt, '') : '<div class="item">' + ms('rule', 'color:#4D5450') + '<span class="grow">' + txt + '</span></div>';
+  }).join('') : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') + (c.spec ? '<button class="btn ghost" onclick="rndSpecForm(-1)">' + ms('add') + esc(T('rnd.add_spec', 'Add a check to the specification')) + '</button>' : '') + '</div>';
+  var trials = '<div class="card list"><b class="row">' + ms('science') + esc(T('rnd.trials', 'Trials')) + '</b>' + (d.trials.length ? d.trials.map(function (t) {
+    var over = t.costPerUnit != null && p.targetCost != null && t.costPerUnit > p.targetCost;
+    var right = t.costPerUnit != null ? '<span style="text-align:right"><b' + (over ? ' style="color:var(--bad)"' : '') + '>' + esc(money(t.costPerUnit)) + '</b>' + (p.targetCost != null ? '<br><span class="muted">' + esc(over ? T('rnd.above_target', 'Above the target') : T('rnd.within_target', 'Within the target')) + '</span>' : '') + '</span>' : '';
+    return rowBtn('rndOpenTrial(\'' + t.id + '\')', t.approved ? 'verified' : 'science', t.approved ? 'var(--good-bg)' : 'var(--brand-tint)', t.approved ? 'var(--good)' : 'var(--brand)', '<b>v' + t.version + ' · ' + esc(t.no) + '</b>' + (t.parentNo ? '<br><span class="muted">' + ms('call_split', 'font-size:16px') + ' ' + esc(T('rnd.from_no', 'From {no}').replace('{no}', t.parentNo)) + '</span>' : '') + '<br>' + rndChip(t.status), right);
+  }).join('') : '<span class="muted">' + esc(T('rnd.no_trials', 'No trials yet')) + '</span>') + (c.trial ? '<button class="btn" onclick="rndTrialNew()">' + ms('add_circle') + esc(T('rnd.new_trial', 'New trial')) + '</button>' : '') + '</div>';
+  $('#app').innerHTML = bar(p.code, 'science', true) + '<main>' + head + acts + spec + trials + '</main>';
+}
+/** New or changed project. The target cost only for someone the server sends costs to (a new project: whoever may make one sees them). */
+function rndProjectForm(p) {
+  var x = p || { name: '', productType: '', form: '', objective: '', targetCost: null, targetUom: '', startOn: today(), targetOn: '', note: '' }, cost = !p || p.targetCost !== undefined;
+  S.rpEd = p;
+  var draw = function () {
+    var units = (S.rlk && S.rlk.uoms || []).map(function (u) { return [u.code, u.code + ' · ' + u.name]; });
+    openModal(p ? p.name : T('rnd.new_project', 'New project'), 'science', fld('rpf_name', T('rnd.project_name', 'Name of the project'), x.name, '', 'name') +
+      '<div class="form2">' + sel('rpf_type', T('rnd.product_type', 'Kind of product'), rndOpts(RND_TYPES, x.productType, !x.productType), x.productType, 'productType') + sel('rpf_form', T('rnd.form', 'Form'), rndOpts(RND_FORMS, x.form, !x.form), x.form, 'form') + '</div>' +
+      area('rpf_obj', T('rnd.objective', 'What it should achieve'), x.objective, 'objective') +
+      (cost ? '<div class="form2">' + fld('rpf_cost', T('rnd.target_cost', 'Target cost'), x.targetCost == null ? '' : x.targetCost, ' inputmode="decimal"', 'targetCost') + sel('rpf_uom', T('rnd.per_unit', 'For each'), [['', '—']].concat(units), x.targetUom, 'targetUom') + '</div>' : '') +
+      '<div class="form2">' + fld('rpf_start', T('rnd.start_on', 'Started on'), x.startOn, ' type="date"', 'startOn') + fld('rpf_target', T('rnd.target_on', 'Target date'), x.targetOn, ' type="date"', 'targetOn') + '</div>' +
+      fld('rpf_note', T('field.note', 'Note'), x.note, '', 'note') + '<button class="btn" onclick="saveRndProject()">' + ms('check_circle') + esc(I('save').caption) + '</button>');
+  };
+  if (cost && !S.rlk) call('rnd.lookups', {}, function (lk) { S.rlk = lk; draw(); }); else draw();
+}
+function saveRndProject() {
+  var p = S.rpEd, x = { id: p ? p.id : null, version: p ? p.version : undefined, name: v('rpf_name'), productType: v('rpf_type'), form: v('rpf_form'), objective: v('rpf_obj'), startOn: v('rpf_start'), targetOn: v('rpf_target'), note: v('rpf_note') };
+  if ($('#rpf_cost')) { x.targetCost = v('rpf_cost'); x.targetUom = v('rpf_uom'); }
+  call('rnd.projectSave', x, function (d) { closeModal(); S.rp = d; S.rpStale = false; toast(T('msg.saved', 'Saved'), 'science'); if (S.page === 'rndProject') drawRndProject(); else go('rndProject'); });
+}
+function rndStage(st) {
+  var why = st === 'trials' ? '' : ask(st === 'on_hold' ? T('rnd.why_hold', 'Why put the project on hold?') : T('rnd.why_drop_project', 'Why drop the project?'));
+  if (why === null) return;
+  call('rnd.projectStage', { id: S.rp.project.id, stage: st, reason: why }, function (d) { S.rp = d; drawRndProject(); });
+}
+/* ---- the specification */
+function rndSpecForm(i) {
+  if (!S.rndPar) { call('rnd.params', {}, function (d) { S.rndPar = d; rndSpecForm(i); }); return; }
+  var l = i >= 0 ? S.rp.spec[i] : { parameterId: '', unit: '', kind: '', min: null, max: null, target: '', method: '', mandatory: true }; S.rsEd = i >= 0 ? l : null;
+  var pars = S.rndPar.params.filter(function (x) { return x.status === 'active' || x.id === l.parameterId; });
+  openModal(i >= 0 ? l.parameter : T('rnd.add_spec', 'Add a check to the specification'), 'rule',
+    sel('rs_par', T('rnd.param', 'Parameter'), [['', '—']].concat(pars.map(function (x) { return [x.id, x.name + (x.unit ? ' (' + x.unit + ')' : '')]; })), l.parameterId, 'parameterId', ' onchange="rndSpecPar()"' + (l.hasResults ? ' disabled' : '')) +
+    '<div id="rs_more"></div><label class="check" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="rs_mand" style="width:24px;height:24px"' + (l.mandatory ? ' checked' : '') + '><span>' + esc(T('rnd.mandatory_q', 'Must pass for the trial to pass')) + '</span></label>' +
+    '<button class="btn" onclick="saveRndSpec()">' + ms('check_circle') + esc(I('save').caption) + '</button>' +
+    (i >= 0 ? '<button class="btn ghost" onclick="rndSpecRetire()">' + ms('archive') + esc(l.hasResults ? T('rnd.retire', 'Retire this check') : T('rnd.take_out', 'Take this check out')) + '</button>' : ''));
+  rndSpecPar(l);
+}
+/** The limits follow the parameter's kind: lowest and highest only for a number. */
+function rndSpecPar(l) {
+  var x = S.rndPar.params.filter(function (p) { return p.id === v('rs_par'); })[0] || {}, keep = l || { unit: v('rs_unit'), min: v('rs_min'), max: v('rs_max'), target: v('rs_tgt'), method: v('rs_meth') };
+  var kind = x.kind || (l && l.kind) || '', same = l && l.parameterId === x.id;
+  $('#rs_more').innerHTML = (kind === 'number' ? '<div class="form2">' + fld('rs_min', T('rnd.lowest', 'Lowest'), keep.min == null ? '' : keep.min, ' inputmode="decimal"', 'min') + fld('rs_max', T('rnd.highest', 'Highest'), keep.max == null ? '' : keep.max, ' inputmode="decimal"', 'max') + '</div>' : '') +
+    '<div class="form2">' + fld('rs_unit', T('field.unit', 'Unit'), l && same ? keep.unit : (x.unit || keep.unit || ''), '', 'unit') + fld('rs_tgt', T('rnd.target', 'Target'), keep.target || '', '', 'target') + '</div>' +
+    fld('rs_meth', T('rnd.method_test', 'Method of testing'), l && same ? keep.method : (x.method || keep.method || ''), '', 'method') + (kind ? '<span class="muted">' + esc(T('rnd.kind', 'Kind of result')) + ': ' + esc(opt(kind)) + '</span>' : '');
+}
+function saveRndSpec() {
+  var l = S.rsEd || {};
+  call('rnd.specSave', { projectId: S.rp.project.id, id: l.id || null, version: l.version, parameterId: v('rs_par') || l.parameterId, unit: v('rs_unit'), min: v('rs_min'), max: v('rs_max'), target: v('rs_tgt'), method: v('rs_meth'), mandatory: !!($('#rs_mand') && $('#rs_mand').checked) }, function (d) {
+    closeModal(); S.rp.spec = d.spec; drawRndProject(); toast(T('msg.saved', 'Saved'), 'rule');
+  });
+}
+function rndSpecRetire() {
+  var why = ask(T('rnd.why_retire', 'Why is this check no longer needed?')); if (why === null) return;
+  call('rnd.specRetire', { id: S.rsEd.id, reason: why }, function (d) { closeModal(); S.rp.spec = d.spec; drawRndProject(); });
+}
+/* ---- a trial */
+function rndOpenTrial(id) { call('rnd.trialGet', { id: id }, function (d) { S.rt = d; go('rndTrial'); }); }
+PAGES.rndTrial = function () { if (!S.rt) { go('rnd', true); return; } drawRndTrial(); };
+function rndStudyWord(s, d) {   // a study whose every point was skipped is done, but says so
+  if (s.status !== 'done') return s.status;
+  var pts = d.tests.cols.filter(function (c) { return c.studyId === s.id; });
+  return pts.length && pts.every(function (c) { return c.status === 'skipped'; }) ? 'all_skipped' : 'done';
+}
+function drawRndTrial() {
+  var d = S.rt, t = d.trial, c = d.can, cost = t.costTotal !== undefined;
+  var head = '<div class="card list"><div class="row" style="flex-wrap:wrap;gap:6px"><b class="grow">v' + t.versionNo + ' · ' + esc(t.no) + '</b>' + rndChip(t.status) + '</div>' +
+    '<button class="linkbtn" onclick="rndOpenProject(\'' + t.projectId + '\')">' + ms('science', 'font-size:18px') + esc(t.projectName) + '</button>' +
+    (d.parent ? '<button class="linkbtn" onclick="rndOpenTrial(\'' + d.parent.id + '\')">' + ms('call_split', 'font-size:18px') + esc(T('rnd.from_no', 'From {no}').replace('{no}', 'v' + d.parent.version + ' · ' + d.parent.no)) + '</button>' : '') +
+    (d.children.length ? '<span class="muted">' + esc(T('rnd.versions_after', 'Versions made from it')) + ': ' + d.children.map(function (x) { return 'v' + x.version + ' (' + rndWord(x.status) + ')'; }).map(esc).join(', ') + '</span>' : '') +
+    kv(T('rnd.batch', 'Batch'), esc(rndNum(t.batchSize) + ' ' + t.batchUom)) + (t.method ? kv(T('rnd.method', 'How it is made'), esc(t.method)) : '') + (t.changes ? kv(T('rnd.changes', 'What changed'), esc(t.changes)) : '') +
+    (t.madeOn ? kv(T('rnd.made_on', 'Made on'), esc(fdate(t.madeOn) + (t.madeBy ? ' · ' + t.madeBy : ''))) : '') +
+    (t.decidedBy ? kv(rndWord(t.status), esc(t.decidedBy + (t.decisionNote ? ': ' + t.decisionNote : ''))) : '') + '</div>' +
+    (t.shelfFlag ? '<div class="banner bad">' + ms('warning') + '<span>' + esc(T('rnd.shelf_flag', 'A mandatory check failed in a shelf-life study')) + '</span></div>' : '');
+  var lines = d.lines ? '<div class="card list"><b class="row">' + ms('blender') + esc(T('rnd.formula', 'Formula')) + '</b>' + d.lines.map(function (l) {
+    return '<div class="item"><span class="grow"><b>' + esc(l.item) + '</b><br><span class="muted">' + esc(rndNum(l.qty) + ' ' + l.uom) + ' · ' + esc(opt(l.role)) + (l.pct != null ? ' · ' + rndNum(l.pct) + ' %' : '') + '</span></span><b>' + esc(money(l.amount)) + '</b></div>';
+  }).join('') + (cost ? kv(T('rnd.cost_total', 'Cost of the batch'), esc(money(t.costTotal))) + kv(T('rnd.cost_each', 'Cost of each {u}').replace('{u}', t.batchUom), esc(money(t.costPerUnit)) + (t.target != null ? ' <span class="muted">· ' + esc(T('rnd.target', 'Target')) + ' ' + esc(money(t.target)) + '</span>' : '')) : '') + '</div>' : '';
+  var files = d.files ? '<div class="card"><b class="row">' + ms('attach_file') + esc(T('rnd.files', 'Photos and reports')) + '</b>' + (d.files.length ? '<div class="row wrap">' + wkFileLinks(d.files, 'rnd.file', { id: t.id }) + '</div>' : '<span class="muted">' + esc(T('msg.none', 'Nothing yet')) + '</span>') +
+    (c.file ? '<label class="btn ghost">' + ms('upload_file') + esc(T('rnd.add_files', 'Add photos or reports')) + '<input type="file" id="rnd_files" accept="application/pdf,image/*" multiple style="display:none" onchange="rndFilesIn(this)"></label>' : '') + '</div>' : '';
+  var acts1 = '<div class="row wrap">' + (c.edit ? '<button class="btn ghost" id="rnd_edit" onclick="rndTrialEdit()">' + ms('edit') + esc(T('rnd.edit_trial', 'Change the draft')) + '</button>' : '') +
+    (c.made ? '<button class="btn" id="rnd_made" onclick="rndMadeOpen()">' + ms('science') + esc(T('rnd.mark_made', 'Mark as made')) + '</button>' : '') + '</div>';
+  var acts2 = '<div class="row wrap">' + (c.study ? '<button class="btn ghost" onclick="rndStudyOpen()">' + ms('timelapse') + esc(T('rnd.study_start', 'Start a shelf-life study')) + '</button>' : '') +
+    (c.version ? '<button class="btn ghost" onclick="rndVersion()">' + ms('call_split') + esc(T('rnd.new_version', 'New version')) + '</button>' : '') +
+    (c.approve ? '<button class="btn" id="rnd_approve" onclick="rndApprove()">' + ms('verified') + esc(T('rnd.approve', 'Approve')) + '</button>' : '') +
+    (c.reject ? '<button class="btn ghost" id="rnd_reject" onclick="rndReject()">' + ms('thumb_down') + esc(T('rnd.reject', 'Reject')) + '</button>' : '') +
+    (c.drop ? '<button class="btn ghost" id="rnd_drop" onclick="rndDrop()">' + ms('block') + esc(T('rnd.drop_trial', 'Drop the trial')) + '</button>' : '') + '</div>';
+  $('#app').innerHTML = bar(t.no, 'science', true) + '<main>' + head + lines + files + acts1 + rndGrid(d) + rndStudies(d) + acts2 + '</main>';
+}
+/** The tests grid: spec lines down the side, the first test and each check point across; a cell shows the latest value and its grade. */
+function rndGrid(d) {
+  var g = d.tests, c = d.can; if (!g.lines.length) return '';
+  var head = '<tr><th>' + esc(T('rnd.param', 'Parameter')) + '</th>' + g.cols.map(function (x) {
+    var title = x.pointId ? esc(T('rnd.day', 'Day')) + ' ' + x.day + '<br><span class="muted">' + esc(opt(x.condition)) + '</span>' : esc(T('rnd.first_test', 'First test'));
+    return '<th style="text-align:center">' + title + (x.dueOn ? '<br><span class="muted">' + esc(fdate(x.dueOn)) + '</span>' : '') + (x.pointId ? '<br>' + rndChip(x.status) : '') +
+      (x.canSkip ? '<br><button class="mini" onclick="rndSkip(\'' + x.pointId + '\')">' + ms('redo', 'font-size:16px') + esc(T('rnd.skip', 'Skip')) + '</button>' : '') + '</th>';
+  }).join('') + '</tr>';
+  var body = g.lines.map(function (l, i) {
+    return '<tr><td><b>' + esc(l.parameter) + '</b>' + (l.mandatory ? ' ' + ms('priority_high', 'font-size:14px;color:var(--bad)') : '') + '<br><span class="muted">' + esc(rndLimits(l)) + '</span>' + (l.status !== 'active' ? '<br><span class="chip">' + esc(T('rnd.retired', 'No longer used')) + '</span>' : '') + '</td>' + g.cols.map(function (x, j) {
+      var cell = g.cells[l.specLineId + '|' + (x.pointId || 0)], open = c.test && l.status === 'active' && x.status !== 'skipped';
+      var inner = cell ? '<b>' + esc(rndValue(l, cell.value)) + '</b><br>' + rndGradeChip(cell.grade) : (open ? ms('add', 'color:var(--brand)') : '—');
+      return '<td style="text-align:center">' + (cell || open ? '<button class="rcell" data-cell="' + esc(l.specLineId + '|' + (x.pointId || 0)) + '" onclick="rndCell(' + i + ',' + j + ')" style="min-width:64px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;padding:4px 6px">' + inner + '</button>' : inner) + '</td>';
+    }).join('') + '</tr>';
+  }).join('');
+  return '<div class="card"><b class="row">' + ms('biotech') + esc(T('rnd.tests', 'Tests')) + '</b><div id="rnd_grid" class="tablewrap" style="overflow-x:auto"><table class="ptable"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>';
+}
+/** A result as entered; pass or fail in words. */
+function rndValue(l, val) { return l.kind === 'pass_fail' && /^(pass|fail)$/i.test(String(val)) ? opt(String(val).toLowerCase()) : val; }
+function rndGradeChip(g) { return g ? '<span class="rgrade ' + esc(g) + '">' + rndChip(g) + '</span>' : ''; }
+function rndStudies(d) {
+  if (!d.studies.length) return '';
+  return '<div class="card list"><b class="row">' + ms('timelapse') + esc(T('rnd.studies', 'Shelf-life studies')) + '</b>' + d.studies.map(function (s) {
+    return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:60%"><b>' + esc(opt(s.condition)) + '</b>' + (s.conditionNote ? ' · ' + esc(s.conditionNote) : '') + '<br><span class="muted">' + esc(T('rnd.started', 'Started')) + ' ' + esc(fdate(s.startOn)) + ' · ' + esc(T('rnd.check_days', 'Check on days')) + ' ' + esc(s.days) + '</span><br>' + rndChip(rndStudyWord(s, d)) + (s.stopReason ? ' <span class="muted">' + esc(s.stopReason) + '</span>' : '') + '</span>' +
+      (s.canStop ? '<button class="mini" onclick="rndStop(\'' + s.id + '\',' + s.version + ')">' + ms('stop_circle', 'font-size:18px') + esc(T('rnd.stop_study', 'Stop the study')) + '</button>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+/** A cell: its result, and a box to enter one where the server takes it. */
+function rndCell(i, j) {
+  var d = S.rt, l = d.tests.lines[i], x = d.tests.cols[j], cell = d.tests.cells[l.specLineId + '|' + (x.pointId || 0)], open = d.can.test && l.status === 'active' && x.status !== 'skipped';
+  S.rrAt = { specLineId: l.specLineId, pointId: x.pointId || null, kind: l.kind };
+  var title = l.parameter + ' · ' + (x.pointId ? T('rnd.day', 'Day') + ' ' + x.day : T('rnd.first_test', 'First test'));
+  var now = cell ? '<div class="card list">' + kv(T('rnd.result', 'Result'), esc(rndValue(l, cell.value)) + ' ' + rndGradeChip(cell.grade)) + kv(T('rnd.tested', 'Tested'), esc(fdate(cell.testedOn) + (cell.by ? ' · ' + cell.by : ''))) + (cell.note ? kv(T('field.note', 'Note'), esc(cell.note)) : '') + (cell.count > 1 ? '<span class="muted">' + esc(T('rnd.entered_times', 'Entered {n} times: the latest counts').replace('{n}', cell.count)) + '</span>' : '') + '</div>' : '';
+  var box = l.kind === 'pass_fail' ? sel('rr_val', T('rnd.result', 'Result'), [['', '—'], ['pass', opt('pass')], ['fail', opt('fail')]], '', 'value') : fld('rr_val', T('rnd.result', 'Result') + (l.unit ? ' (' + l.unit + ')' : ''), '', l.kind === 'number' ? ' inputmode="decimal"' : '', 'value');
+  openModal(title, 'biotech', '<span class="muted">' + esc(rndLimits(l)) + (l.method ? ' · ' + esc(l.method) : '') + '</span>' + now +
+    (open ? box + '<div class="form2">' + fld('rr_on', T('rnd.tested_on', 'Tested on'), today(), ' type="date"', 'testedOn') + fld('rr_note', T('field.note', 'Note'), '', '', 'note') + '</div>' +
+      '<button class="btn" onclick="saveRndResult()">' + ms('check_circle') + esc(cell ? T('rnd.enter_again', 'Enter again') : I('save').caption) + '</button>' : ''));
+}
+function saveRndResult() {
+  var a = S.rrAt, id = S.rt.trial.id;
+  call('rnd.result', { trialId: id, specLineId: a.specLineId, pointId: a.pointId, value: v('rr_val'), testedOn: v('rr_on'), note: v('rr_note') }, function () {
+    closeModal(); S.rpStale = true; call('rnd.trialGet', { id: id }, function (d) { S.rt = d; drawRndTrial(); toast(T('msg.saved', 'Saved'), 'biotech'); });
+  });
+}
+function rndAfter(msgKey, d) { S.rt = d; S.rpStale = true; drawRndTrial(); if (msgKey) toast(msgKey, 'science'); }
+function rndMadeOpen() {
+  openModal(T('rnd.mark_made', 'Mark as made'), 'science', fld('rm_on', T('rnd.made_on', 'Made on'), today(), ' type="date"', 'madeOn') +
+    '<button class="btn" onclick="rndMadeGo()">' + ms('science') + esc(T('rnd.mark_made', 'Mark as made')) + '</button>');
+}
+function rndMadeGo() { var t = S.rt.trial; call('rnd.trialMade', { id: t.id, version: t.version, madeOn: v('rm_on') }, function (d) { closeModal(); rndAfter(T('rnd.made_done', 'Marked as made: enter the tests'), d); }); }
+function rndApprove() {
+  var t = S.rt.trial, need = t.status === 'failed' || t.shelfFlag;
+  var why = need ? ask(t.status === 'failed' ? T('rnd.why_approve_failed', 'This trial failed its tests: why approve it?') : T('rnd.why_approve_shelf', 'A shelf-life check failed: why approve it?')) : ask(T('rnd.approve_note', 'Approve this trial? A note (if any)'), '');
+  if (why === null) return;
+  call('rnd.approve', { id: t.id, version: t.version, reason: why }, function (d) { rndAfter(T('rnd.approved_done', 'Approved: the project takes this trial'), d); });
+}
+function rndReject() { var t = S.rt.trial, why = ask(T('rnd.why_reject', 'Why reject the trial?')); if (why === null) return; call('rnd.reject', { id: t.id, version: t.version, reason: why }, function (d) { rndAfter('', d); }); }
+function rndDrop() { var t = S.rt.trial, why = ask(T('rnd.why_drop', 'Why drop the trial?')); if (why === null) return; call('rnd.trialDrop', { id: t.id, version: t.version, reason: why }, function (d) { rndAfter('', d); }); }
+function rndVersion() {
+  var why = ask(T('rnd.what_changes', 'What changes in the new version?')); if (why === null) return;
+  call('rnd.trialVersion', { id: S.rt.trial.id, changes: why }, function (d) { rndAfter(T('rnd.version_made', 'New version made: change its draft'), d); });
+}
+function rndStudyOpen() {
+  openModal(T('rnd.study_start', 'Start a shelf-life study'), 'timelapse', sel('rss_cond', T('rnd.condition', 'Kept at'), rndOpts(RND_CONDS, '', true), '', 'condition') + fld('rss_note', T('rnd.condition_note', 'About the conditions'), '', '', 'conditionNote') +
+    '<div class="form2">' + fld('rss_start', T('rnd.start_on', 'Started on'), today(), ' type="date"', 'startOn') + fld('rss_days', T('rnd.check_days', 'Check on days'), '0,30,90,180', ' inputmode="numeric"', 'days') + '</div>' +
+    '<button class="btn" onclick="saveRndStudy()">' + ms('timelapse') + esc(T('rnd.study_start', 'Start a shelf-life study')) + '</button>');
+}
+function saveRndStudy() { call('rnd.studyStart', { trialId: S.rt.trial.id, condition: v('rss_cond'), conditionNote: v('rss_note'), startOn: v('rss_start'), days: v('rss_days') }, function (d) { closeModal(); rndAfter(T('msg.saved', 'Saved'), d); }); }
+function rndStop(id, version) { var why = ask(T('rnd.why_stop', 'Why stop the study?')); if (why === null) return; call('rnd.studyStop', { id: id, version: version, reason: why }, function (d) { rndAfter('', d); }); }
+function rndSkip(id) { var why = ask(T('rnd.why_skip', 'Why skip this check?')); if (why === null) return; call('rnd.pointSkip', { id: id, reason: why }, function (d) { rndAfter('', d); }); }
+function rndFilesIn(inp) {
+  var fs = [].slice.call(inp.files || []), out = [], left = fs.length; if (!left) return;
+  if (fs.some(function (f) { return f.size > 5 * 1024 * 1024; })) { toast(T('msg.too_big', 'At most 5 MB'), 'error'); return; }
+  fs.forEach(function (f) { var r = new FileReader(); r.onload = function () { out.push({ dataUrl: r.result, name: f.name }); if (--left) return; call('rnd.trialFile', { id: S.rt.trial.id, files: out }, function (x) { S.rt.files = x.files; drawRndTrial(); toast(T('msg.saved', 'Saved'), 'attach_file'); }); }; r.readAsDataURL(f); });
+}
+/* ---- the trial form: lines with the item picker, any unit of the item, role; a live % and cost */
+function rndTrialNew() { rndFormOpen({ projectId: S.rp.project.id, id: null, batchSize: '', batchUom: '', method: '', changes: '', parentNo: '', lines: [{ itemId: '', qty: '', uom: '', role: 'active' }] }); }
+function rndTrialEdit() {
+  var d = S.rt, t = d.trial;
+  rndFormOpen({ projectId: t.projectId, id: t.id, version: t.version, batchSize: t.batchSize, batchUom: t.batchUom, method: t.method, changes: t.changes, parentNo: d.parent ? d.parent.no : '', target: t.target,
+    lines: (d.lines || []).map(function (l) { return { itemId: l.itemId, qty: l.qty, uom: l.uom, role: l.role, note: l.note }; }) });
+}
+function rndFormOpen(f) {
+  if (f.target === undefined && S.rp && S.rp.project.id === f.projectId) f.target = S.rp.project.targetCost;
+  S.rtf = f; call('rnd.lookups', {}, function (lk) { S.rlk = lk; go('rndTrialForm'); });
+}
+function rndItem(id) { return (S.rlk.items || []).filter(function (i) { return i.id === id; })[0]; }
+function rndFactor(it, uom) { var u = it && (it.units || []).filter(function (x) { return x.uom === uom; })[0]; return u ? u.factor : 1; }
+/** The cost and share of each line, as dtRndPlan_ works them out: amount = qty × factor × rate to the paisa; % only when all mass or all volume. */
+function rndPlan() {
+  var f = S.rtf, size = Number(f.batchSize), fam = RND_FAM[f.batchUom], same = !!fam, total = 0;
+  var out = f.lines.map(function (l) {
+    var it = rndItem(l.itemId), q = Number(l.qty); if (!it || !(q > 0)) return null;   // a line still being filled in
+    var base = q * rndFactor(it, l.uom || it.uom), bf = RND_FAM[it.uom], amount = Math.round(base * (it.rate || 0) * 100 + 1e-9) / 100;
+    if (!bf || !fam || bf[0] !== fam[0]) same = false;
+    total += amount; return { amount: amount, b: bf ? base * bf[1] : 0 };
+  });
+  total = Math.round(total * 100) / 100;
+  out.forEach(function (x) { if (x) x.pct = same && size > 0 ? Math.round(x.b / (size * fam[1]) * 10000) / 100 : null; });
+  return { lines: out, total: total, perUnit: size > 0 ? Math.round(total / size * 100) / 100 : null };
+}
+PAGES.rndTrialForm = function () {
+  var f = S.rtf, lk = S.rlk; if (!f || !lk) { go('rnd', true); return; }
+  var units = lk.uoms.map(function (u) { return [u.code, u.code + ' · ' + u.name]; });
+  $('#app').innerHTML = bar(f.id ? T('rnd.edit_trial', 'Change the draft') : T('rnd.new_trial', 'New trial'), 'science', true) + '<main>' +
+    '<div class="card"><div class="form2">' + fld('rf_size', T('rnd.batch_size', 'Batch size'), f.batchSize == null ? '' : f.batchSize, ' inputmode="decimal" oninput="S.rtf.batchSize=this.value;rndFormSum()"', 'batchSize') +
+    sel('rf_uom', T('rnd.batch_unit', 'Unit of the batch'), [['', '—']].concat(units), f.batchUom, 'batchUom', ' onchange="S.rtf.batchUom=this.value;rndFormSum()"') + '</div>' +
+    area('rf_method', T('rnd.method', 'How it is made'), f.method, 'method') + (f.parentNo ? area('rf_changes', T('rnd.changes_from', 'What changed from {no}').replace('{no}', f.parentNo), f.changes, 'changes') : '') + '</div>' +
+    '<div class="card"><b class="row">' + ms('blender') + esc(T('rnd.formula', 'Formula')) + '</b><div id="rf_lines" class="list" data-f="lines"></div><button class="btn ghost" onclick="rndLineAdd()">' + ms('add') + esc(T('rnd.add_line', 'Add an ingredient')) + '</button><div id="rf_sum"></div></div>' +
+    '<button class="btn" id="rnd_save" onclick="saveRndTrial()">' + ms('check_circle') + esc(I('save').caption) + '</button></main>';
+  rndDrawLines();
+};
+function rndDrawLines() {
+  var f = S.rtf, items = S.rlk.items;
+  $('#rf_lines').innerHTML = f.lines.map(function (l, j) {
+    var it = rndItem(l.itemId), opts = '<option value="" data-if="1">' + esc(T('rnd.pick_item', 'Pick an ingredient')) + '</option>' + items.map(function (i) { return '<option value="' + i.id + '"' + (i.id === l.itemId ? ' selected' : '') + '>' + esc(i.name) + '</option>'; }).join('');
+    var uSel = it ? sel('rl_u' + j, T('field.unit', 'Unit'), it.units.map(function (u) { return [u.uom, u.uom]; }), l.uom || it.uom, 'lines[' + j + '].uom', ' onchange="rndLineSet(' + j + ',\'uom\',this.value)"') : '';
+    return '<div class="item" style="flex-direction:column;align-items:stretch;gap:6px"><div class="row" style="gap:6px"><label class="f grow" data-f="lines[' + j + '].itemId">' + esc(T('rnd.ingredient', 'Ingredient')) + '<select id="rl_i' + j + '" onchange="rndLineSet(' + j + ',\'itemId\',this.value)">' + opts + '</select></label>' +
+      '<button class="iconbtn" aria-label="' + esc(T('rnd.remove_line', 'Take this line out')) + '" onclick="rndLineDel(' + j + ')">' + ms('delete') + '</button></div>' +
+      '<div class="form2">' + fld('rl_q' + j, T('field.qty', 'Quantity'), l.qty == null ? '' : l.qty, ' inputmode="decimal" oninput="rndLineQty(' + j + ',this.value)"', 'lines[' + j + '].qty') + uSel +
+      sel('rl_r' + j, T('rnd.role', 'What it does'), RND_ROLES.map(function (r) { return [r, opt(r)]; }), l.role || 'active', 'lines[' + j + '].role', ' onchange="S.rtf.lines[' + j + '].role=this.value"') + '</div>' +
+      '<span class="muted" id="rl_x' + j + '"></span></div>';
+  }).join('');
+  rndFormSum();
+}
+function rndLineSet(j, k, val) { var l = S.rtf.lines[j]; l[k] = val; if (k === 'itemId') { var it = rndItem(val); l.uom = it ? it.uom : ''; } rndDrawLines(); }
+function rndLineQty(j, val) { S.rtf.lines[j].qty = val; rndFormSum(); }
+function rndLineAdd() { S.rtf.lines.push({ itemId: '', qty: '', uom: '', role: 'active' }); rndDrawLines(); }
+function rndLineDel(j) { S.rtf.lines.splice(j, 1); S.dirty.main = true; rndDrawLines(); armGates(); }
+function rndFormSum() {
+  var f = S.rtf, plan = rndPlan();
+  plan.lines.forEach(function (x, j) { var e = $('#rl_x' + j); if (e) e.textContent = x ? (x.pct != null ? rndNum(x.pct) + ' % · ' : '') + money(x.amount) : ''; });
+  var over = plan.perUnit != null && f.target != null && plan.perUnit > f.target;
+  $('#rf_sum').innerHTML = '<div class="list">' + kv(T('rnd.cost_total', 'Cost of the batch'), esc(money(plan.total))) + (plan.perUnit != null && f.batchUom ? kv(T('rnd.cost_each', 'Cost of each {u}').replace('{u}', f.batchUom), '<span' + (over ? ' style="color:var(--bad)"' : '') + '>' + esc(money(plan.perUnit)) + '</span>' + (f.target != null ? ' <span class="muted">· ' + esc(over ? T('rnd.above_target', 'Above the target') : T('rnd.within_target', 'Within the target')) + ' ' + esc(money(f.target)) + '</span>' : '')) : '') + '</div>';
+}
+function saveRndTrial() {
+  var f = S.rtf;
+  call('rnd.trialSave', { projectId: f.projectId, id: f.id, version: f.version, batchSize: v('rf_size'), batchUom: v('rf_uom'), method: v('rf_method'), changes: $('#rf_changes') ? v('rf_changes') : f.changes,
+    lines: f.lines.map(function (l) { return { itemId: l.itemId, qty: l.qty, uom: l.uom, role: l.role, note: l.note || '' }; }) }, function (d) {
+    S.rt = d; S.rpStale = true; toast(T('msg.saved', 'Saved'), 'science');
+    if (f.id) back(); else { S.page = null; go('rndTrial'); }
+  });
+}
 </script>
 </body>
 </html>
