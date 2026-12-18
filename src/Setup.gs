@@ -60,7 +60,7 @@ function dtSetupMark_(what, force) {
   DT_SETUP_MARKED_ = now;
   var line = String(what).slice(0, 200) + ' at ' + Math.round((now - DT_SETUP_T0_) / 1000) + ' s';
   DT_SETUP_TRAIL_.push(line); if (DT_SETUP_TRAIL_.length > 60) DT_SETUP_TRAIL_.shift();   // the last marks, so the step that takes the time shows
-  try { PropertiesService.getScriptProperties().setProperties({ SETUP_STEP: line, SETUP_TRAIL: DT_SETUP_TRAIL_.join('\n') }); } catch (e) {}
+  try { var pp = PropertiesService.getScriptProperties(); pp.setProperty('SETUP_STEP', line); pp.setProperty('SETUP_TRAIL', DT_SETUP_TRAIL_.join('\n')); } catch (e) {}
 }
 function dtSetupAllRun_() {
   var t0 = Date.now(); DT_SETUP_T0_ = t0; DT_SETUP_MARKED_ = 0; DT_SETUP_TRAIL_ = [];

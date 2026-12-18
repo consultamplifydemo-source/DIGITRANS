@@ -196,11 +196,17 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * Upgrade steps for an existing installation. Each one checks before it writes, so running setupAll again changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  var nRead = 0, nUpd = 0;
-  function tab(schema, name) { nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')'); return dtReadTab_(book(schema).getSheetByName(name)); }
+  // 18 Dec 2026: the 67 steps read the same few tabs (settings, number series, ledgers, companies) over 400 times; a tab is read once and
+  // its copy handed out again until this upgrade writes to it (add, upd) or step 61 rewrites tabs, so setupAll fits in six minutes.
+  var nRead = 0, nUpd = 0, memo = {};
+  function tab(schema, name) {
+    nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')');
+    var k = schema + '.' + name, m = memo[k] || (memo[k] = dtReadTab_(book(schema).getSheetByName(name)));
+    return { header: m.header, rows: m.rows.map(function (r) { return Object.assign({}, r); }), height: m.height, values: m.values };
+  }
   // writes here go straight to the tab; dtSetupInsert_ and dtSetupUpdate_ drop the cached copy and renew the change mark (Drop 24.5)
-  function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); } }   // dtSetupInsert_ renews the mark (Drop 24.5)
-  function upd(schema, name, row, changes) { nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
+  function add(schema, name, rows) { delete memo[schema + '.' + name]; if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); } }   // dtSetupInsert_ renews the mark (Drop 24.5)
+  function upd(schema, name, row, changes) { delete memo[schema + '.' + name]; nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
 
   // 1. GST place of supply for exports
   if (!tab('mdm', 'gst_state').rows.some(function (x) { return String(x.code) === '96'; })) add('mdm', 'gst_state', [{ code: '96', name: 'Foreign country', is_union_territory: false }]);
@@ -1083,7 +1089,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   var nt60 = DROP85_TEMPLATES_.filter(function (x) { return x[0] === 'EXPERIENCE_LETTER'; })[0];
   tab('mdm', 'message_template').rows.forEach(function (x) { if (x.code === 'EXPERIENCE_LETTER' && String(x.body).replace(/\r/g, '') === EXP_LETTER_OLD_ && nt60) { upd('mdm', 'message_template', x, { body: nt60[2] }); log.push('Experience letter: awards added'); } });
   // 61. Drop 19.80: typed text starts with a capital; old rows brought in step (Caps.gs)
-  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } memo = {}; }
   // 62. Drop 23: the approval type of spot and emergency purchases (decided by the one senior the buyer names, not by a right)
   if (company && !tab('mdm', 'transaction_type').rows.some(function (t) { return t.code === 'quick_purchase'; })) add('mdm', 'transaction_type', [{ code: 'quick_purchase', name: 'Spot or emergency purchase', kind: 'decision', category: 'financial', department_code: 'D4', source_table: 'purchase.quick_purchase',
     limit_unit: '', self_authorise: false, response_hours: 24, budget_check: 'off', approval_fields: '[]', module: 'C4' }]);

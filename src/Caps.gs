@@ -134,12 +134,16 @@ function dtCapsScan_() {
 }
 /** Upgrade step 61: old rows in step, in every file of the schema (main, years, archive), one write per tab that changed. */
 function dtCapsExisting_(ctx, log) {
-  var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), n = 0, tabs = 0, start = Date.now();
+  // 18 Dec 2026: once a pass has gone through every tab, it is never run again (new rows are capitalised as they are saved, dtCapsRow_);
+  // it read every tab of every file on every setupAll, up to four minutes, which with the rest went past Google's six.
+  var props = PropertiesService.getScriptProperties(); if (props.getProperty('CAPS_EXISTING') === 'done') return 0;
+  var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), n = 0, tabs = 0, start = Date.now(), cut = false;
+  var late = function () { return Date.now() - start > 240000 || (typeof DT_SETUP_T0_ !== 'undefined' && DT_SETUP_T0_ && Date.now() - DT_SETUP_T0_ > 270000); };
   Object.keys(dd.tables).forEach(function (full) {
     var cols = dtCapsCols_(full); if (!Object.keys(cols).length) return;
     var schema = full.split('.')[0], name = full.split('.')[1];
     files.filter(function (f) { return f.schema === schema && f.spreadsheet_id; }).forEach(function (f) {
-      if (Date.now() - start > 240000) return;   // the rest on the next run (setupAll is run again until it changes nothing)
+      if (late()) { cut = true; return; }   // the rest on the next run (setupAll is run again until it changes nothing)
       var sh; try { sh = Config.open(f.spreadsheet_id).getSheetByName(name); } catch (e) { return; }
       if (!sh || sh.getLastRow() < 2) return;
       var rg = sh.getDataRange(), v = rg.getValues(), head = v[0].map(String), at = {}, changed = 0;
@@ -159,5 +163,6 @@ function dtCapsExisting_(ctx, log) {
     });
   });
   if (n) log.push('Capital first letters: ' + n + ' rows in ' + tabs + ' tabs');
+  if (!cut) props.setProperty('CAPS_EXISTING', 'done');
   return n;
 }

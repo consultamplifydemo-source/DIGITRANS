@@ -31,6 +31,18 @@ check('the mark names the tab it died on', /^tab (2[5-9]|3\d) /.test(props.getPr
 setupAll();
 check('the next run finishes', /^finished /.test(props.getProperty('SETUP_STEP') || '') && /\|all$/.test(props.getProperty('SETUP_TABS')), [props.getProperty('SETUP_STEP'), props.getProperty('SETUP_TABS')]);
 
+// Step 61 (capital first letters of old rows) runs until one pass has gone through every tab, then never again; the upgrade reads each tab
+// once until it writes to it.
+check('step 61 marked done after a whole pass', props.getProperty('CAPS_EXISTING') === 'done');
+let reads = 0, scans = 0; const realRead = dtReadTab_, realCols = dtCapsCols_;
+global.dtReadTab_ = function () { reads++; return realRead.apply(this, arguments); };
+global.dtCapsCols_ = function () { scans++; return realCols.apply(this, arguments); };
+const log2 = setupAll();
+global.dtReadTab_ = realRead; global.dtCapsCols_ = realCols;
+check('a setupAll after it does not scan the tabs again', scans === 0, scans);
+check('the upgrade reads a tab once until it writes to it (fewer than 200 reads, was 287)', reads < 200, reads);
+check('and changes nothing', Array.isArray(log2) && log2.length === 0, log2);
+
 // healthCheck shows it
 const owner = { getEmail: () => 'owner@demo.in' };
 global.Session = { getEffectiveUser: () => owner, getActiveUser: () => owner };

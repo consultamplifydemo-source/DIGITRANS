@@ -68,10 +68,12 @@ const old = Utilities.getUuid(), co = Store.all('mdm.company')[0].id;
 Tx._raw('mdm.party', [{ id: old, company_id: co, name: 'old trader', legal_name: 'old trader pvt ltd', party_type: 'company', status: 'active', version: 1 }]); Store.forget('mdm.party');
 let sc = dtCapsScan_();
 check('pass 6: the data scan finds an old row in small letters', sc['mdm.party.name'] && sc['mdm.party.name'][0] >= 1 && sc['mdm.party.name'][1] === 'old trader', sc);
+PropertiesService.getScriptProperties().setProperty('CAPS_EXISTING', '');   // as on a system upgraded from before the mark (18 Dec 2026)
 const log = []; const n1 = dtCapsExisting_({ userId: '' }, log); Store.forget('mdm.party');
 const op = Store.get('mdm.party', old);
 check('pass 3: upgrade step 61 brings old rows in step (version raised)', op.name === 'Old trader' && op.legal_name === 'Old trader pvt ltd' && Number(op.version) === 2 && n1 >= 1 && /Capital first letters/.test(log.join(' ')), [op.name, op.legal_name, op.version, log]);
 check('pass 3: a second run changes nothing', dtCapsExisting_({ userId: '' }, []) === 0);
+check('pass 3: a whole pass is marked done, and a later run does not scan again', PropertiesService.getScriptProperties().getProperty('CAPS_EXISTING') === 'done');
 sc = dtCapsScan_();
 check('pass 6: after step 61 the scan finds nothing in any table', Object.keys(sc).length === 0, sc);
 check('pass 3: the edit log, notices and save records are never touched (the edit log is a hash chain)', ['wf.audit_log', 'wf.notification', 'cfg.tx_log'].every(f => !Object.keys(dtCapsCols_(f)).length));
