@@ -5,7 +5,8 @@
  * trial lines, quantities, rates, amounts, a trial's cost or the project's target cost (dtRndSeesCost_).
  * Every action starts with dtRndOn_ (the module is on and its tables are there). Nothing here posts stock or journals.
  *
- * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3). Later drops add results, studies, approval.
+ * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3) · 6 test results (Drop 26.4).
+ * Later drops add shelf-life studies and approval.
  */
 var RND_ACTIONS = {
   'rnd.home': { fn: function (p, u) { return apiRndHome_(p, u); } },   // its right is checked inside, after the module: RND off answers module_off
@@ -23,7 +24,8 @@ var RND_ACTIONS = {
   'rnd.trialMade': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialMade_(p, u); } },
   'rnd.trialDrop': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndTrialDrop_(p, u); } },   // who may is checked inside: the maker, the creator or an approver
   'rnd.trialFile': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialFile_(p, u); } },
-  'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } }
+  'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } },
+  'rnd.result': { p: 'rnd.test_result.create', fn: function (p, u) { return apiRndResult_(p, u); } }
 };
 dtIndRegister_(RND_ACTIONS);
 
@@ -180,8 +182,10 @@ function apiRndParamSave_(p, user) {
 function dtRndHasResults_(specId) { return Store.find('rnd.test_result', function (r) { return r.spec_line_id === specId; }).length > 0; }
 /** The project's spec lines (active and retired), in order. */
 function dtRndSpecOf_(pid) {
-  var withRes = {}; Store.find('rnd.test_result', function () { return true; }).forEach(function (r) { withRes[r.spec_line_id] = true; });
-  return Store.find('rnd.spec_line', function (l) { return l.project_id === pid; }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); }).map(function (l) {
+  var lines = Store.find('rnd.spec_line', function (l) { return l.project_id === pid; }), mine = {}, withRes = {};
+  lines.forEach(function (l) { mine[l.id] = true; });
+  Store.find('rnd.test_result', function (r) { return mine[r.spec_line_id]; }).forEach(function (r) { withRes[r.spec_line_id] = true; });
+  return lines.sort(function (a, b) { return Number(a.seq) - Number(b.seq); }).map(function (l) {
     return { id: l.id, version: Number(l.version), seq: Number(l.seq), parameterId: l.parameter_id || '', parameter: l.parameter, unit: l.unit || '', kind: l.kind,
       min: dtRndNumOut_(l.min_value), max: dtRndNumOut_(l.max_value), target: l.target_value || '', method: l.method || '', mandatory: dtBool_(l.mandatory), status: l.status, hasResults: !!withRes[l.id] };
   });
@@ -317,7 +321,8 @@ function apiRndTrialGet_(p, user) {
   var out = { trial: trial, parent: par ? { id: par.id, no: par.trial_no, version: Number(par.version_no) } : null,
     children: Store.find('rnd.trial', function (c) { return c.parent_trial_id === t.id; }).sort(function (a, b) { return Number(a.version_no) - Number(b.version_no); })
       .map(function (c) { return { id: c.id, no: c.trial_no, version: Number(c.version_no), status: c.status }; }),
-    files: dtRndFiles_(t), tests: [], studies: [] };
+    files: dtRndFiles_(t), tests: dtRndTests_(t.id), studies: [] };
+  trial.shelfFlag = dtRndShelfFlag_(t.id);
   if (cost) {
     trial.costTotal = dtRndNumOut_(t.cost_total); trial.costPerUnit = dtRndNumOut_(t.cost_per_unit); trial.target = dtRndNumOut_(pr.target_cost);
     var items = {}; Store.all('mdm.item').forEach(function (i) { items[i.id] = i; });
@@ -331,7 +336,8 @@ function apiRndTrialGet_(p, user) {
   out.can = { edit: open && draft && user.can('rnd.trial.edit') && lines, made: open && draft && user.can('rnd.trial.edit'),
     version: open && user.can('rnd.trial.create') && user.can('rnd.trial_line.create'),
     drop: RND_OPEN_TRIAL_.indexOf(t.status) >= 0 && (mine || user.can('rnd.trial.approve')),
-    approve: false, reject: false, test: false, study: false,   // Drops 26.4–26.6
+    approve: false, reject: false, study: false,   // Drops 26.5–26.6
+    test: open && user.can('rnd.test_result.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0,
     file: t.status !== 'dropped' && user.can('rnd.trial.edit') };
   return out;
 }
@@ -459,4 +465,105 @@ function apiRndFile_(p, user) {
   var f; try { f = DriveApp.getFileById(a.fileId); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
   Tx.run('rnd_file_open', user, function (tx) { tx.log('rnd.trial', t.id, 'export', 'File opened: ' + a.name); });
   return { name: a.name, mime: a.mime, dataUrl: 'data:' + a.mime + ';base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
+}
+
+/* ---------------------------------------------------------------- 6. test results (Drop 26.4) */
+var RND_RESULT_TRIAL_ = ['made', 'testing', 'passed', 'failed', 'approved'];   // a trial in these takes results
+var RND_DECIDE_TRIAL_ = ['made', 'testing', 'passed', 'failed'];              // and in these a first test decides its status again
+function dtRndPoints_(tid) {
+  if (!Config.has('rnd.stability_point')) return [];
+  var studies = {}; Store.find('rnd.stability_study', function (x) { return x.trial_id === tid; }).forEach(function (x) { studies[x.id] = x; });
+  return Store.find('rnd.stability_point', function (x) { return !!studies[x.study_id]; }).map(function (x) { return { row: x, study: studies[x.study_id] }; })
+    .sort(function (a, b) { return String(dtYmd_(a.study.start_on)).localeCompare(String(dtYmd_(b.study.start_on))) || Number(a.row.day) - Number(b.row.day); });
+}
+/** The latest result of each spec line at each point (or the first test, key 0) of a trial: {'<specLineId>|<pointId or 0>': {row, count}}. Later wins; on the same time, the later row. */
+function dtRndLatest_(tid, extra) {
+  var out = {}, rows = Store.find('rnd.test_result', function (r) { return r.trial_id === tid; });
+  if (extra) rows = rows.concat([extra]);
+  rows.forEach(function (r) {
+    var k = r.spec_line_id + '|' + (r.point_id || 0), c = out[k];
+    if (!c) { out[k] = { row: r, count: 1 }; return; }
+    c.count++; if (new Date(r.created_at) >= new Date(c.row.created_at)) c.row = r;
+  });
+  return out;
+}
+/** The status a trial's first test gives: every active mandatory line good → passed; any rejected → failed; else testing. */
+function dtRndFirstStatus_(pid, latest) {
+  var mand = Store.find('rnd.spec_line', function (l) { return l.project_id === pid && l.status === 'active' && dtBool_(l.mandatory); }), grades = mand.map(function (l) { var c = latest[l.id + '|0']; return c ? c.row.grade : ''; });
+  if (grades.indexOf('rejected') >= 0) return 'failed';
+  return grades.every(function (g) { return g === 'good'; }) ? 'passed' : 'testing';
+}
+/**
+ * The trial's tests for its page, for every viewer (results carry no cost). lines: the project's active spec lines and its retired ones
+ * that have a result on this trial; cols: the first test (pointId null), then each shelf-life point; cells keyed '<specLineId>|<pointId or 0>'
+ * hold the latest result and how many were entered. A column is done once every active line has a result there.
+ */
+function dtRndTests_(tid) {
+  var t = Store.get('rnd.trial', tid), latest = dtRndLatest_(tid), names = dtNames_(), used = {};
+  Object.keys(latest).forEach(function (k) { used[k.split('|')[0]] = true; });
+  var lines = Store.find('rnd.spec_line', function (l) { return l.project_id === t.project_id && (l.status === 'active' || used[l.id]); }).sort(function (a, b) { return Number(a.seq) - Number(b.seq); });
+  var active = lines.filter(function (l) { return l.status === 'active'; });
+  var colDone = function (key) { return active.length > 0 && active.every(function (l) { return !!latest[l.id + '|' + key]; }); };
+  var cols = [{ pointId: null, day: null, dueOn: dtYmd_(t.made_on), status: colDone(0) ? 'done' : 'due' }].concat(dtRndPoints_(tid).map(function (x) {
+    return { pointId: x.row.id, studyId: x.study.id, condition: x.study.condition, day: Number(x.row.day), dueOn: dtYmd_(x.row.due_on), status: x.row.status };
+  }));
+  var cells = {};
+  Object.keys(latest).forEach(function (k) {
+    var r = latest[k].row;
+    cells[k] = { value: r.value, grade: r.grade, number: dtRndNumOut_(r.number_value), testedOn: dtYmd_(r.tested_on), by: names[r.tested_by_user_id] || '', note: r.method_note || '', file: r.file || '', count: latest[k].count };
+  });
+  return { lines: lines.map(function (l) { return { specLineId: l.id, parameter: l.parameter, unit: l.unit || '', kind: l.kind, mandatory: dtBool_(l.mandatory), min: dtRndNumOut_(l.min_value), max: dtRndNumOut_(l.max_value), method: l.method || '', status: l.status }; }),
+    cols: cols, cells: cells };
+}
+/** A shelf-life flag: a latest result at a check point on an active mandatory line is rejected. */
+function dtRndShelfFlag_(tid) {
+  var t = Store.get('rnd.trial', tid), latest = dtRndLatest_(tid), mand = {};
+  Store.find('rnd.spec_line', function (l) { return l.project_id === t.project_id && l.status === 'active' && dtBool_(l.mandatory); }).forEach(function (l) { mand[l.id] = true; });
+  return Object.keys(latest).some(function (k) { var p = k.split('|'); return p[1] !== '0' && mand[p[0]] && latest[k].row.grade === 'rejected'; });
+}
+/**
+ * rnd.result {trialId, specLineId, pointId?, value, testedOn?, note?, file?}: a result graded against the spec line. The trial is made,
+ * testing, passed, failed or approved; the line active and of the trial's project; a point of one of the trial's studies and not skipped.
+ * A new row every time (the earlier ones stay; the latest counts). A first test (no point) decides the status again while the trial is
+ * made, testing, passed or failed. -> {result, trialStatus}
+ */
+function apiRndResult_(p, user) {
+  dtRndOn_(user);
+  var t = dtRndRow_('rnd.trial', p.trialId, user), pr = dtRndRow_('rnd.project', t.project_id, user), errs = [];
+  if (pr.stage === 'dropped') errs.push({ field: 'trialId', message: 'This project is ' + dtRndWord_(pr.stage) + ': it takes no results' });
+  else if (RND_RESULT_TRIAL_.indexOf(t.status) < 0) errs.push({ field: 'trialId', message: 'This trial is ' + dtRndWord_(t.status) + (t.status === 'draft' ? ': results are entered once it is made' : ': it takes no results') });
+  var sl = p.specLineId ? Store.get('rnd.spec_line', String(p.specLineId)) : null;
+  if (!sl || sl.deleted_at || sl.company_id !== user.companyId || sl.project_id !== pr.id) errs.push({ field: 'specLineId', message: 'Pick a line of this project\'s specification' });
+  else if (sl.status !== 'active') errs.push({ field: 'specLineId', message: sl.parameter + ' is ' + dtRndWord_(sl.status) + ': it takes no results' });
+  var pointId = dtRndText_(p.pointId), pt = null;
+  if (pointId) {
+    pt = Config.has('rnd.stability_point') ? Store.get('rnd.stability_point', pointId) : null;
+    var st = pt ? Store.get('rnd.stability_study', pt.study_id) : null;
+    if (!pt || pt.deleted_at || !st || st.trial_id !== t.id) { errs.push({ field: 'pointId', message: 'Pick a check point of this trial' }); pt = null; }
+    else if (pt.status === 'skipped') errs.push({ field: 'pointId', message: 'This check point is ' + dtRndWord_(pt.status) });
+  }
+  var g = sl ? dtRndGrade_(sl.kind, sl.min_value, sl.max_value, p.value) : { error: '' };
+  if (g.error) errs.push({ field: 'value', message: (sl ? sl.parameter + ': ' : '') + g.error });
+  var on = dtRndText_(p.testedOn) || dtIstYmd_(dtAttNow_());
+  if (dtDateBad_(on) || !dtYmd_(on)) errs.push({ field: 'testedOn', message: 'Enter the day it was tested' });
+  else {
+    on = dtYmd_(on);
+    if (on > dtIstYmd_(dtAttNow_())) errs.push({ field: 'testedOn', message: 'The day it was tested cannot be after today' });
+    else if (t.made_on && on < dtYmd_(t.made_on)) errs.push({ field: 'testedOn', message: 'The day it was tested is before the trial was made' });
+  }
+  dtRndErr_(errs);
+  var row = { trial_id: t.id, spec_line_id: sl.id, point_id: pt ? pt.id : '', value: dtRndText_(p.value), number_value: g.number === null ? '' : g.number, grade: g.grade,
+    tested_on: on, tested_by_user_id: user.id, method_note: dtRndText_(p.note), file: dtRndText_(p.file) }, status;
+  Tx.run('rnd_result', user, function (tx) {
+    var cur = Store.get('rnd.trial', t.id); status = cur.status;
+    if (RND_RESULT_TRIAL_.indexOf(status) < 0) throw new DtError('invalid', 'invalid', [{ field: 'trialId', message: 'This trial is ' + dtRndWord_(status) + ': it takes no results' }]);
+    row = tx.insert('rnd.test_result', row);
+    if (pt || RND_DECIDE_TRIAL_.indexOf(status) < 0) return;
+    var next = dtRndFirstStatus_(pr.id, dtRndLatest_(t.id, row));
+    if (next === status) return;
+    tx.update('rnd.trial', t.id, { status: next });
+    tx.log('rnd.trial', t.id, 'status', dtRndWord_(status) + ' → ' + dtRndWord_(next) + ': ' + sl.parameter + ' ' + row.value);
+    status = next;
+  });
+  return { result: { id: row.id, specLineId: sl.id, pointId: pt ? pt.id : null, value: row.value, grade: row.grade, number: g.number, testedOn: on }, trialStatus: status };
 }

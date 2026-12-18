@@ -110,7 +110,7 @@ const lt = ok(api('rnd.trialGet', { id: t1.trial.id }, lalu), 'lalu get');
 check('Lalu\'s trial has no lines', !('lines' in lt), Object.keys(lt));
 check('…and no cost or target', !('costTotal' in lt.trial) && !('costPerUnit' in lt.trial) && !('target' in lt.trial), lt.trial);
 check('…but its number, status and method', lt.trial.no === t1.trial.no && lt.trial.status === 'made' && lt.trial.method === 'Mix dry, sieve 100 mesh', lt.trial);
-check('Lalu may do nothing on it', Object.keys(lt.can).every(k => lt.can[k] === false), lt.can);
+check('Lalu may only enter test results on it (Drop 26.4)', Object.keys(lt.can).every(k => lt.can[k] === (k === 'test')), lt.can);
 const lpg = ok(api('rnd.projectGet', { id: pr.id }, lalu), 'lalu pg');
 check('Lalu\'s project lists trials without cost', lpg.trials.length === 3 && lpg.trials.every(t => !('costPerUnit' in t)), lpg.trials);
 check('Sam cannot open a trial', !api('rnd.trialGet', { id: t1.trial.id }, sam).ok);
