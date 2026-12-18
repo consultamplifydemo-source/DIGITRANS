@@ -48,8 +48,21 @@ function dtSetupDropCaches_() {
     if (typeof dtUiHashKey_ === 'function') c.removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_));
   } catch (e) {}
 }
+/**
+ * 18 Dec 2026: where setupAll has got to, kept in script property SETUP_STEP as it goes ('<what> at <s> s'), so a run that Google stops at
+ * six minutes (Exceeded maximum execution time, no error of our own) still says where it was; healthCheck shows it. A mark is written at
+ * most every 5 seconds unless forced, so it costs little.
+ */
+var DT_SETUP_T0_ = 0, DT_SETUP_MARKED_ = 0;
+function dtSetupMark_(what, force) {
+  if (!DT_SETUP_T0_) return;
+  var now = Date.now(); if (!force && now - DT_SETUP_MARKED_ < 5000) return;
+  DT_SETUP_MARKED_ = now;
+  try { PropertiesService.getScriptProperties().setProperty('SETUP_STEP', String(what).slice(0, 200) + ' at ' + Math.round((now - DT_SETUP_T0_) / 1000) + ' s'); } catch (e) {}
+}
 function dtSetupAllRun_() {
-  var t0 = Date.now();
+  var t0 = Date.now(); DT_SETUP_T0_ = t0; DT_SETUP_MARKED_ = 0;
+  dtSetupMark_('started', true);
   var log = [];
   var root = dtFolder_(dtRootPath_(), false);
   var cfgFolder = dtFolder_(dtRootPath_().concat(['config']), false);
@@ -71,6 +84,7 @@ function dtSetupAllRun_() {
     var sh = cfg.getSheetByName(name);
     if (sh && sh.getRange(1, 1).getValue() !== 'id') sh.setName('dd_' + name);
   });
+  dtSetupMark_('dictionary', true);
   var ddSynced = dtSyncDictionary_(cfg, props);
   if (ddSynced) log.push('Dictionary updated to ' + ddSynced);
 
@@ -120,6 +134,8 @@ function dtSetupAllRun_() {
     var ss = fileFor(t.schema, t.split);
     var key0 = t.schema + '|' + (t.split === 'fy' ? fy : '');
     if (i < doneTabs && !(t.split === 'fy' && !ss.getSheetByName(t.table))) { if (!fileMap.some(function (m) { return m.key === key0; })) fileMap.push({ key: key0, schema: t.schema, fy: t.split === 'fy' ? fy : '', id: ss.getId() }); return; }
+    if (i > doneTabs && i % 25 === 0) props.setProperty('SETUP_TABS', ver + '|' + i);   // tabs before i are done: a run Google stops keeps them
+    dtSetupMark_('tab ' + i + ' ' + t.schema + '.' + t.table, i % 25 === 0);
     if (Date.now() - t0 > 270000) {
       props.setProperty('SETUP_TABS', ver + '|' + i);
       throw new Error('Time limit near: run setupAll again to continue. Tabs checked so far: ' + i + ' of ' + ddt.length + (log.length ? ' (' + log.join('; ') + ')' : '') + '.');
@@ -155,6 +171,7 @@ function dtSetupAllRun_() {
   if (toAdd.length) dtSetupInsert_(cfg, 'files', colsBy['cfg.files'], toAdd, null);
 
   if (Date.now() - t0 > 240000) throw new Error('Time limit near: all tabs are up to date; run setupAll once more to finish (seed and repair).');
+  dtSetupMark_('repair', true);
   // 5b. Rows written in an older column order while the tabs were being upgraded go back to their columns.
   if (typeof repairShiftedRows === 'function') log = log.concat(repairShiftedRows(function (full) {
     var sc = full.split('.')[0], tb = full.split('.')[1], hit = ddt.filter(function (x) { return x.schema === sc && x.table === tb; })[0];
@@ -163,15 +180,19 @@ function dtSetupAllRun_() {
     var ss = sc === 'cfg' ? cfg : files[name]; return ss ? ss.getSheetByName(tb) : null;
   }));
   // 6. Seed data (only into empty tabs).
+  dtSetupMark_('seed', true);
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);
   // 6b. Drop 8.6.1: set-up rows an upgrade added to the first company are added to the other group companies too.
+  dtSetupMark_('group top-up', true);
   if (typeof dtGroupTopUp_ === 'function') log = log.concat(dtGroupTopUp_());
 
   // 7. Scheduled jobs.
+  dtSetupMark_('triggers', true);
   if (props.getProperty('COPY_KIND') !== 'records') dtEnsureTriggers_();   // Drop 12.2: a copy with the records does nothing by itself
 
   props.setProperty('SETUP_DONE_AT', new Date().toISOString());
+  dtSetupMark_('finished', true);
   props.setProperty('DD_VERSION', typeof DT_DICTIONARY_VERSION !== 'undefined' ? DT_DICTIONARY_VERSION : 'dd-1.0');
   Logger.log('Setup finished in ' + Math.round((Date.now() - t0) / 1000) + ' s\n' + log.join('\n'));
   return log;

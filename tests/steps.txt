@@ -280,3 +280,4 @@ node tests/sim/pdfall.js drop131.js
 node tests/sim/help802.js
 node tests/sim/parity-main.js
 node tests/sim/ownerchecklist.js
+node tests/sim/setupmark.js

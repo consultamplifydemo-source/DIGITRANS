@@ -196,7 +196,7 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * Upgrade steps for an existing installation. Each one checks before it writes, so running setupAll again changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { return dtReadTab_(book(schema).getSheetByName(name)); }
+  function tab(schema, name) { if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade, reading ' + schema + '.' + name); return dtReadTab_(book(schema).getSheetByName(name)); }
   // writes here go straight to the tab; dtSetupInsert_ and dtSetupUpdate_ drop the cached copy and renew the change mark (Drop 24.5)
   function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); } }   // dtSetupInsert_ renews the mark (Drop 24.5)
   function upd(schema, name, row, changes) { dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
