@@ -251,8 +251,8 @@ function dtRndRate_(item) {
   return Math.round(r * 1e4) / 1e4;
 }
 /**
- * A trial's lines worked out. lines: [{itemId, qty, uom, role, note, rate?}] (a rate given is kept: frozen lines); refuses an item not in
- * the catalogue, a unit the item does not have, a quantity not above 0, a role not on the list (blank = other).
+ * A trial's lines worked out. lines: [{itemId, qty, uom, role, note}], each at the item's own rate now (dtRndRate_); refuses an item not in
+ * the catalogue or inactive, a unit the item does not have, a quantity not above 0, a role not on the list (blank = other).
  * -> {lines: [{itemId, seq, role, qty, uom, factor, rate, amount, pct, note}], total, perUnit}. amount = qty × factor × rate to the paisa;
  * pct = the line's share of the batch, only when the batch and every line are all mass (KGS, GMS) or all volume (LTR, MLT); else null.
  */
@@ -262,13 +262,14 @@ function dtRndPlan_(lines, batchSize, batchUom) {
   (Array.isArray(lines) ? lines : []).forEach(function (l, i) {
     var f = 'lines[' + i + ']', it = l && l.itemId ? Store.get('mdm.item', String(l.itemId)) : null;
     if (!it || it.deleted_at) { errs.push({ field: f + '.itemId', message: 'Line ' + (i + 1) + ': pick an item' }); return; }
+    if (it.status === 'inactive') { errs.push({ field: f + '.itemId', message: it.name + ' is ' + dtRndWord_('inactive') + ': pick another item' }); return; }
     var unit = null; try { unit = dtLineUnit_(it, dtRndText_(l.uom), it.base_uom); } catch (e) { errs.push({ field: f + '.uom', message: (e.errors && e.errors[0] && e.errors[0].message) || e.message }); }
     var qty = dtRndNumIn_(l.qty);
     if (qty === null || isNaN(qty) || qty <= 0) errs.push({ field: f + '.qty', message: it.name + ': enter a quantity above 0' });
     var role = dtRndText_(l.role) || 'other';
     if (roles.indexOf(role) < 0) errs.push({ field: f + '.role', message: it.name + ': pick what the item does in the formula' });
     if (!unit || qty === null || isNaN(qty) || qty <= 0) return;
-    var rate = l.rate !== undefined && l.rate !== null && l.rate !== '' ? Number(l.rate) : dtRndRate_(it), base = qty * unit.factor, bf = RND_UNIT_FAMILY_[it.base_uom];
+    var rate = dtRndRate_(it), base = qty * unit.factor, bf = RND_UNIT_FAMILY_[it.base_uom];
     if (!bf || !fam || bf[0] !== fam[0]) same = false;
     out.push({ itemId: it.id, seq: out.length + 1, role: role, qty: qty, uom: unit.uom, factor: unit.factor, rate: rate, amount: dtRndR2_(base * rate), pct: null, note: dtRndText_(l.note), _base: bf ? base * bf[1] : 0 });
   });

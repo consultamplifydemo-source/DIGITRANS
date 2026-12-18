@@ -115,6 +115,25 @@ const lpg = ok(api('rnd.projectGet', { id: pr.id }, lalu), 'lalu pg');
 check('Lalu\'s project lists trials without cost', lpg.trials.length === 3 && lpg.trials.every(t => !('costPerUnit' in t)), lpg.trials);
 check('Sam cannot open a trial', !api('rnd.trialGet', { id: t1.trial.id }, sam).ok);
 
+// ---- the lab technician on a draft; a trial of another project; an inactive item
+const lt2 = ok(api('rnd.trialGet', { id: t2.trial.id }, lalu), 'lalu draft');
+check('Lalu may do nothing on a draft either', lt2.trial.status === 'draft' && Object.keys(lt2.can).every(k => lt2.can[k] === false), lt2.can);
+const prB = ok(api('rnd.projectSave', { name: 'Talc carrier study', productType: 'biopesticide', form: 'powder' }, sona), 'project B').project;
+r = api('rnd.trialSave', { projectId: prB.id, id: t2.trial.id, version: t2.trial.version, batchSize: 10, batchUom: 'KGS', changes: 'Less talc', lines: lines1 }, sona);
+check('a trial saved under another project is refused', !r.ok && code(r) === 'not_found', r);
+const old = item('Old carrier', 'KGS', { purchase_rate: 5 });
+Tx.run('t', Auth.user(dt), tx => tx.update('mdm.item', old.id, { status: 'inactive' }));
+r = api('rnd.trialSave', { projectId: pr.id, batchSize: 10, batchUom: 'KGS', lines: [{ itemId: old.id, qty: 1, uom: 'KGS', role: 'carrier' }] }, sona);
+check('an inactive item is refused on its line', !r.ok && /lines\[0\]\.itemId/.test(err(r)) && /Old carrier/.test(err(r)), err(r));
+check('rnd.lookups does not offer it', !ok(api('rnd.lookups', {}, sona), 'lk2').items.some(i => i.id === old.id));
+r = api('rnd.trialSave', { projectId: pr.id, batchSize: 10, batchUom: 'KGS', lines: [{ itemId: talc.id, qty: 1, uom: 'KGS', role: 'carrier', rate: -99 }] }, sona);
+check('a rate sent with a line is ignored: talc at its own ₹7', r.ok && r.data.lines[0].rate === 7 && r.data.trial.costTotal === 7, r.data && r.data.lines);
+// saved by Sona, made by Hari: Sona (who saved it, not its maker) drops it
+const t5 = r.data;
+ok(api('rnd.trialMade', { id: t5.trial.id, madeOn: today }, hari), 'made by Hari');
+const t5d = ok(api('rnd.trialDrop', { id: t5.trial.id, reason: 'Carrier test only' }, sona), 'drop t5');
+check('the person who saved it drops it though Hari made it', t5d.trial.status === 'dropped' && t5d.trial.madeBy === 'Hari', t5d.trial);
+
 // ---- dropping
 r = api('rnd.trialDrop', { id: t3.trial.id }, sona);
 check('dropping needs a reason', !r.ok && /reason/.test(err(r)), err(r));
