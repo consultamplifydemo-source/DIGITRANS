@@ -33,11 +33,13 @@ var CAPS_NAMES_ = [
   'rate_note', 'scope_note', 'wait_note', 'reject_note', 'adjust_note', 'damage_note', 'company_note', 'auditor_note', 'reason_note',
   'response_note', 'rejection_note', 'reward_note', 'resolution_note', 'escalation_note', 'vendor_ack_note',
   'manager_comment', 'second_comment', 'employee_comment', 'self_comment', 'stock_note', 'review_note', 'unblock_reason', 'shop_name', 'repay_reason', 'account_note', 'sent_back_reason',   // Drop 23
+  'objective', 'condition_note', 'method_note',   // Drop 26: an R&D project's aim, a shelf-life condition, how a test was done
   // reasons
   'reason', 'cancel_reason', 'decline_reason', 'reopen_reason', 'status_reason', 'pick_reason', 'hold_reason', 'switch_reason',
   'suspension_reason', 'returned_reason', 'waiver_reason', 'choice_reason', 'track_reason', 'rate_override_reason', 'award_reason',
   'reject_reason', 'deviation_reason', 'decision_reason', 'short_reason', 'bounce_reason', 'return_reason', 'unlock_reason',
-  'void_reason', 'out_void_reason', 'waive_reason', 'free_why', 'end_reason', 'undo_reason', 'close_reason', 'cut_reason', 'drop_reason', 'tune_reason'
+  'void_reason', 'out_void_reason', 'waive_reason', 'free_why', 'end_reason', 'undo_reason', 'close_reason', 'cut_reason', 'drop_reason', 'tune_reason',
+  'stage_reason', 'stop_reason', 'skip_reason'   // Drop 26: an R&D project put on hold or dropped, a study stopped, a check skipped
 ];
 var CAPS_KEEP_ = {
   // made by the system, or compared by the code
@@ -64,11 +66,12 @@ var CAPS_KEEP_ = {
     'vendor_credit_note_no', 'transfer_no', 'recall_no', 'count_no', 'pick_no', 'adj_no', 'debit_no', 'lc_no', 'credit_no', 'receipt_no',
     'payment_no', 'freight_no', 'loan_no', 'inv_no', 'wo_no', 'job_no', 'pdc_no', 'rental_no', 'trip_no', 'move_no', 'kot_no', 'booking_no',
     'appt_no', 'visit_no', 'enrol_no', 'event_no', 'member_no', 'online_no', 'settle_no', 'lease_no', 'donation_no', 'cycle_no',
-    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials'],   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers
+    'requisition_no', 'candidate_no', 'boe_no', 'qp_no', 'shop_gstin', 'gate_ref', 'serials',
+    'trial_no', 'target_value'],   // Drop 26: an R&D trial's number; a spec's target as written (e.g. ≥ 1×10⁸, 6.5–7.5)   // Drop 23: purchase number, shop's GST number, gate reference, serial numbers
   // e-mails, phones, logins, links and files
   contact: ['email', 'personal_email', 'work_email', 'primary_email', 'requested_email', 'sent_to', 'phone', 'primary_phone', 'requested_phone',
     'emergency_phone', 'buyer_phone', 'shop_phone', 'phone_e164', 'e164', 'login', 'deployment_url', 'documents_folder', 'logo_drive_file', 'drive_file',
-    'file_name', 'file_ref', 'mime_type', 'cv_file_ref', 'cv_file_name', 'photo_file_ref', 'in_photo_ref', 'out_photo_ref', 'letter_file_ref'],
+    'file_name', 'file_ref', 'file', 'mime_type', 'cv_file_ref', 'cv_file_name', 'photo_file_ref', 'in_photo_ref', 'out_photo_ref', 'letter_file_ref'],
   // secrets and their fingerprints
   secret: ['portal_token_hash',
     'token_hash', 'request_token_hash', 'request_device_hash', 'phone_hash', 'account_hash', 'pan_hash', 'file_hash', 'document_hash',

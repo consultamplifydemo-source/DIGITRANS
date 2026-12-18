@@ -168,4 +168,7 @@ ok(api('modules.apply', { changes: [{ code: 'RND', on: false }], reason: 'Lab cl
 r = api('rnd.home', {}, hari); check('RND off: rnd.home answers module_off', !r.ok && code(r) === 'module_off', r);
 r = api('rnd.approve', { id: t3 }, hari); check('RND off: rnd.approve answers module_off', !r.ok && code(r) === 'module_off', r);
 check('RND off: the tile is gone', !ok(api('me', {}, hari), 'me off').tiles.some(t => t.a === 'rnd_lab'));
+// on again, so the crawls over this data set (buttoncrawl, opencrawl, capscrawl drop26f.js) go through the lab and its records
+ok(api('modules.apply', { changes: [{ code: 'RND', on: true }], reason: 'Lab open again' }, dt), 'on again');
+check('RND on again: the tile and the trials are back as they were', ok(api('me', {}, hari), 'me on').tiles.some(t => t.a === 'rnd_lab') && ok(api('rnd.trialGet', { id: t3 }, hari), 'trial again').trial.id === t3);
 done();

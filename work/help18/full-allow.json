@@ -54,5 +54,6 @@
   "noflow:start": "Getting started is about the app itself, not a step of work",
   "noflow:screens": "about using the app, not a step of work",
   "noflow:notices": "about using the app, not a step of work",
-  "noflow:help": "about using the app, not a step of work"
+  "noflow:help": "about using the app, not a step of work",
+  "rndTrial:from no": "the link to the version a trial came from, its number filled in; explained under R&D lab (Where a version came from)"
 }

@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-12';
+var HELP_VERSION = '2026-12-18';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -2199,6 +2199,39 @@ var HELP_TOPICS = [
     tips: ['Keep the standard batch to the size you usually make, so the bill of material reads naturally.'],
     rel: ['production', 'mrp'] },
 
+  { id: 'rnd', g: 'quality', tiles: ['rnd_lab'], icon: 'science', pages: ['rnd', 'rndProject', 'rndTrial', 'rndTrialForm'], t: 'R&D lab', by: ['rnd.project.create', 'rnd.trial.create', 'rnd.test_result.create', 'rnd.trial.approve'],
+    kw: 'research development r&d lab formulation trial version specification parameter test result grade shelf life stability accelerated study cfu ph carrier cost',
+    sum: 'New products worked out in the lab: a project with its specification, trials in versions with their cost, each test graded, shelf-life studies with reminders, and approval by someone else.',
+    steps: [
+      ['Keep the parameters', 'Under Parameters, tap Add a parameter: What is tested (cell count, pH, moisture…), its Unit, the Kind of result (a number, pass or fail, or text) and the Usual method. A parameter no longer used is marked No longer used, never deleted.'],
+      ['Start a project', 'Under Projects, tap New project: the Name of the project, the Kind of product, its Form, What it should achieve, the Target cost for each unit, Started on and the Target date. It starts at the stage Idea.'],
+      ['Write the specification', 'On the project, tap Add a check to the specification: pick the Parameter, the Lowest and Highest values, the Target and the Method of testing; tick Must pass for the trial to pass for a mandatory check. A check that already has results is retired with Retire this check, never taken out.'],
+      ['Make a trial', 'Tap New trial: the Batch size and Unit of the batch, How it is made, and each ingredient (Add an ingredient) with its quantity, unit and What it does (active, carrier, additive, solvent). The % of the batch and the Cost of the batch and of each unit are worked out as you type, against the target. It is saved as a Draft; the project moves to Trials.'],
+      ['Mark it as made', 'When the lab has made it, tap Mark as made with the day it was made: the trial is Made. Change the draft is no longer offered. Add photos or reports keeps lab photos and reports with the trial.'],
+      ['Enter the tests', 'In the Tests grid, tap a cell, type the Result and the day Tested on, and Save. Each result is graded Good or Rejected against the limits. Enter again keeps the latest. While results come in the trial is Being tested (testing); once every mandatory check has a first result it is Passed, or Failed if a mandatory check was rejected.'],
+      ['Try again with a new version', 'Tap New version and say what changes: a new draft (v2, v3…) is made from it with the same ingredients, to change and make again. The project shows each version with the one it came from.'],
+      ['Run a shelf-life study', 'On a trial that is made (best once it passed), tap Start a shelf-life study: where it is Kept at (ambient, 25 °C, 54 °C accelerated…), About the conditions, Started on and Check on days (0, 30, 90, 180). Each check day is To be checked (due); the R&D team gets a reminder the night a check falls due, and Due checks lists them, late ones marked. A check is Done once every check of the specification has a result that day; Skip it with a reason, or Stop the study. The project moves to the stage Shelf-life study.'],
+      ['Approve', 'Someone who may approve (the R&D head, the owner or the GM), never the person who made the trial or saved it, taps Approve: the trial is Approved and the project takes it (stage Approved). Reject turns it down and Drop the trial leaves it aside, each with a reason.']
+    ],
+    ifs: [
+      ['I do not see the ingredients or the cost', 'Ingredients, quantities, rates and cost are secret: only people who may see the formula (the R&D head, the scientists, the owner and the GM) see them. A lab technician sees the trial, its method and its tests, and enters results, but never the formula or the cost, on the screen, in the reports or in the history.'],
+      ['Approve is missing or refused', 'Approve shows to people who may approve R&D trials, on a trial that Passed or Failed; Reject also on one that is made or being tested. The person who made the trial, or who saved it, cannot approve it. A trial that Failed, or whose shelf-life study had a mandatory check rejected, is approved only with a reason.', ['rndTrial:rnd.approve', 'rndTrial:rnd.reject', '*right']],
+      ['New version, Start a shelf-life study and Mark as made are missing', 'Mark as made shows on a draft; Start a shelf-life study on a trial that is made or later (not rejected or dropped); New version on any trial. Each shows only to people who may make trials, and none on a project that was dropped. Drop the trial shows to the person who made or saved it, or an approver, until it is decided. Change the draft shows on a draft to people who see its formula; Stop the study on a running study.', ['rndTrial:rnd.edit_trial', 'rndTrial:rnd.mark_made', 'rndTrial:rnd.study_start', 'rndTrial:rnd.new_version', 'rndTrial:rnd.drop_trial', 'rndTrial:rnd.stop_study', '*right']],
+      ['Put on hold, Resume and Drop the project', 'People who may change projects can Put on hold (with a reason) and Resume a project, or Drop the project (with a reason). A dropped project takes no new trials. Change the details changes its name, objective, dates and target cost. Once approved or dropped, its stage no longer changes.', ['rndProject:rnd.edit_project', 'rndProject:rnd.resume', '*right']],
+      ['Add a check to the specification and New trial are missing', 'They show to people who may change the specification or make trials, on a project that was not dropped.', ['rndProject:rnd.add_spec', 'rndProject:rnd.new_trial']],
+      ['Add photos or reports is missing', 'It shows to people who may change trials and see the formula, on a trial that was not dropped. Files are PDF or pictures of at most 5 MB.', ['rndTrial:rnd.add_files']],
+      ['Where a version came from', 'A trial made as a new version shows the trial it came from; tap it to open that one. The versions made from it are listed under it.', ['rndTrial:rnd.from_no']],
+      ['The Unit box of an ingredient is missing', 'It shows once the ingredient is picked, with the units that item has (kg, bags…). The % of the batch shows only when the batch and every ingredient are in weight, or all in volume.', ['rndTrialForm:field.unit']],
+      ['A cell of the Tests grid will not open for typing', 'Results are entered on a trial that is made or being tested (or later, for shelf-life checks), on a check that is still in use and a check day that was not skipped, by people who may enter test results. The Tests grid shows once the specification has a check. A number check takes a number only.', ['rndTrial:rnd.tests', 'rndTrial:rnd.result', '*right']],
+      ['Reports', 'Under Reports: the Trials register, the Test results and the Shelf-life checks, each with its filters, to print or download. A lab technician\'s copies carry no ingredients or cost.'],
+      ['What each status means: Project', 'Idea: written down, no trial yet. Trials: trials are being made and tested. Shelf life: a shelf-life study is running. Approved: a trial was approved; the project takes it. On hold: stopped for now, with the reason. Dropped: given up, with the reason.'],
+      ['What each status means: Trial', 'Draft: being prepared; it can still be changed. Made: made in the lab, waiting for tests. Testing: results are coming in. Passed: every mandatory check was good. Failed: a mandatory check was rejected. Approved: approved by someone else; the project takes it. Rejected: turned down, with the reason. Dropped: left aside, with the reason.'],
+      ['What each status means: Shelf-life study', 'Running: check days are still to come. Done: every check day is done or skipped. Stopped: stopped by hand, with the reason.'],
+      ['What each status means: Shelf-life check', 'Due: to be checked on its day; a reminder comes that night. Done: every check of the specification has a result. Skipped: not done, with the reason.']
+    ],
+    tips: ['Name the change in each new version (more carrier, less water…), so the version chain reads like a lab notebook.', 'Start a shelf-life study as soon as a trial passes: an accelerated study at 54 °C gives a first answer in two weeks.'],
+    rel: ['formulas', 'production', 'item'] },
+
   { id: 'timesheets', g: 'mywork', tiles: ['timesheets'], icon: 'schedule', pages: ['timesheets'], t: 'Timesheets', by: ['ops.timesheet.create'],
     kw: 'timesheet hours project work billable approve week',
     sum: 'Your hours on projects, day by day, and their approval.',
@@ -3554,6 +3587,7 @@ var HELP_FLOWS = [
     nodes: [
       ['a', 'start', 1, 0, 'Bill of material approved by someone else', 'production'],
       ['a2', 'step', 0, 0, 'Formula approved (batch industries)', 'formulas'],
+      ['r', 'link', 2, 0, 'R&D lab: a new product worked out', 'flow:rnd'],
       ['b', 'step', 1, 1, 'Material planning: what to make and buy', 'mrp'],
       ['c', 'link', 2, 1, 'Buy: request to pay', 'flow:p2p'],
       ['d', 'step', 1, 2, 'Work order', 'production'],
@@ -3565,7 +3599,23 @@ var HELP_FLOWS = [
       ['h', 'step', 1, 6, 'Serial numbers registered', 'serials'],
       ['i', 'end', 1, 7, 'Ready to sell', '']
     ],
-    edges: [['a2', 'a', '', 'dash'], ['a', 'b'], ['b', 'c', 'buy'], ['b', 'd', 'make'], ['d', 'e'], ['e', 'e2', '', 'dash'], ['e', 'f'], ['f', 'g'], ['g', 'g2', 'No'], ['g', 'h', 'Yes'], ['g2', 'h'], ['h', 'i']] }
+    edges: [['a2', 'a', '', 'dash'], ['r', 'a', '', 'dash'], ['a', 'b'], ['b', 'c', 'buy'], ['b', 'd', 'make'], ['d', 'e'], ['e', 'e2', '', 'dash'], ['e', 'f'], ['f', 'g'], ['g', 'g2', 'No'], ['g', 'h', 'Yes'], ['g2', 'h'], ['h', 'i']] }
+  ,{ id: 'rnd', t: 'R&D lab: from an idea to an approved product', icon: 'science',
+    sum: 'A project, its specification, trials in versions, tests graded against it, shelf life, and approval by someone else.',
+    nodes: [
+      ['a', 'start', 1, 0, 'Project and its specification', 'rnd'],
+      ['b', 'step', 1, 1, 'Trial: ingredients and cost', 'rnd'],
+      ['c', 'step', 1, 2, 'Made in the lab', 'rnd'],
+      ['d', 'step', 1, 3, 'Tests entered, each graded', 'rnd'],
+      ['e', 'decision', 1, 4, 'Passed?', 'rnd'],
+      ['f', 'step', 2, 4, 'New version with the change', 'rnd'],
+      ['g', 'step', 1, 5, 'Shelf-life study; checks reminded', 'rnd'],
+      ['h', 'decision', 1, 6, 'Approved by someone else?', 'rnd'],
+      ['i', 'end', 1, 7, 'Approved: the project takes it', 'rnd'],
+      ['j', 'end', 2, 6, 'Rejected or dropped', 'rnd'],
+      ['k', 'step', 0, 7, 'Formula for making it in batches', 'formulas']
+    ],
+    edges: [['a', 'b'], ['b', 'c'], ['c', 'd'], ['d', 'e'], ['e', 'f', 'No'], ['f', 'b', 'again'], ['e', 'g', 'Yes'], ['g', 'h'], ['h', 'i', 'Yes'], ['h', 'j', 'No'], ['i', 'k', '', 'dash']] }
   ,{ id: 'control', t: 'Stores control and checks', icon: 'fact_check',
     sum: 'Keeping stock right: labels, storage conditions, checklists, counts and the reports that watch them.',
     nodes: [
@@ -3769,11 +3819,13 @@ var HELP_HOWTO = [
   { id: 'h_pay_back', topic: 'pay', step: 'A payment came back unpaid', q: 'Our payment to a vendor came back from the bank', kw: 'payment returned bounced cheque failed transfer vendor bank' },
   { id: 'h_vendor_refund', topic: 'pay', step: 'The vendor pays money back', q: 'A vendor paid us money back', kw: 'refund vendor money back advance return' },
   { id: 'h_dash_hide', topic: 'dashboards', step: 'Arrange', q: 'How do I hide something on my dashboard?', kw: 'dashboard hide card widget arrange remove show move order' },
-  { id: 'h_user_employee', topic: 'users', step: 'A user who is also an employee', q: 'How do I make a user an employee?', kw: 'user employee link sign-in convert attach profile attendance leave pay' }
+  { id: 'h_user_employee', topic: 'users', step: 'A user who is also an employee', q: 'How do I make a user an employee?', kw: 'user employee link sign-in convert attach profile attendance leave pay' },
+  { id: 'h_rnd_result', topic: 'rnd', step: 'Enter the tests', q: 'How do I record a test result in the R&D lab?', kw: 'r&d lab test result enter grade cfu ph trial' },
+  { id: 'h_rnd_study', topic: 'rnd', step: 'Run a shelf-life study', q: 'How do I start a shelf-life study?', kw: 'shelf life stability study accelerated 54 check days reminder' }
 ];
 
 /** Drop 18.1: topics whose every conditional control is explained (checked by tests/sim/helpaudit.js); a group per drop. */
-var HELP_AUDIT_DONE = ['dashboards', 'quick_buy', 'add_stock', 'formulas', 'weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
+var HELP_AUDIT_DONE = ['rnd', 'dashboards', 'quick_buy', 'add_stock', 'formulas', 'weighing', 'farm', 'funds', 'properties', 'collections', 'settlements', 'online', 'franchise', 'beats', 'members', 'events', 'courses', 'patients', 'appointments', 'bookings', 'kitchen', 'client_stock', 'fleet', 'deployments', 'rentals', 'feedback', 'workforce', 'training', 'reviews', 'request', 'issue', 'buy', 'rfq', 'contracts', 'vendors',
   'gate', 'receive', 'returns', 'inspect', 'lab', 'claims', 'checks', 'checklists', 'stock', 'stock_alerts', 'locations', 'putaway', 'transfers',
   'adjustments', 'batches', 'counts', 'count', 'picks', 'labels', 'dispose', 'freight', 'storage_check', 'env_log', 'stores_dash', 'serials', 'production', 'mrp',
   'pos', 'commission', 'leads', 'quotes', 'order', 'contracts2', 'tickets', 'service_jobs', 'bill', 'credit_notes', 'deliver',

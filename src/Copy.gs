@@ -27,6 +27,7 @@ function dtBlankClears_(full, level) {
   if (s === 'wf') return t !== 'alert_rule' && !(t === 'delegation' && level !== 'masters');
   if (s === 'hr') return level === 'masters' || BLANK_HR_KEEP_.indexOf(t) < 0;
   if (s === 'rpt') return t !== 'saved_view' || level === 'masters';
+  if (s === 'rnd') return t !== 'parameter';   // Drop 26: the R&D parameter library is set-up (seeded once, step 68); projects, trials and results are records
   return true;
 }
 /**
