@@ -483,15 +483,15 @@ function dtRndLatest_(tid, extra) {
   rows.forEach(function (r) {
     var k = r.spec_line_id + '|' + (r.point_id || 0), c = out[k];
     if (!c) { out[k] = { row: r, count: 1 }; return; }
-    c.count++; if (new Date(r.created_at) >= new Date(c.row.created_at)) c.row = r;
+    c.count++; if (new Date(r.created_at) >= new Date(c.row.created_at)) c.row = r;   // >=: two saves in the same millisecond, the later row (rows come in the order written) wins
   });
   return out;
 }
-/** The status a trial's first test gives: every active mandatory line good → passed; any rejected → failed; else testing. */
+/** The status a trial's first test gives: every active mandatory line good → passed; any rejected → failed; else (or with no mandatory line) testing. */
 function dtRndFirstStatus_(pid, latest) {
   var mand = Store.find('rnd.spec_line', function (l) { return l.project_id === pid && l.status === 'active' && dtBool_(l.mandatory); }), grades = mand.map(function (l) { var c = latest[l.id + '|0']; return c ? c.row.grade : ''; });
   if (grades.indexOf('rejected') >= 0) return 'failed';
-  return grades.every(function (g) { return g === 'good'; }) ? 'passed' : 'testing';
+  return grades.length && grades.every(function (g) { return g === 'good'; }) ? 'passed' : 'testing';   // no mandatory line: never passed
 }
 /**
  * The trial's tests for its page, for every viewer (results carry no cost). lines: the project's active spec lines and its retired ones

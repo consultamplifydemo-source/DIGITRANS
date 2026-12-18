@@ -93,5 +93,11 @@ const log = Store.find('wf.audit_log', a => a.schema_table === 'rnd.test_result'
 check('the edit log has both pH rows', log.length === 2, log.length);
 check('the trial moves are in the edit log (made → testing, testing → passed, passed → failed)', Store.find('wf.audit_log', a => a.record_id === tid && a.action === 'status').length >= 4, Store.find('wf.audit_log', a => a.record_id === tid && a.action === 'status').map(a => a.reason));
 const pg = ok(api('rnd.projectGet', { id: c.project.id }, sona), 'pg');
+// a project with no mandatory line: its first result never passes a trial
+const p3 = ok(api('rnd.projectSave', { name: 'Neem soap', productType: 'insecticide', form: 'liquid' }, sona), 'p3').project;
+const opt = ok(api('rnd.specSave', { projectId: p3.id, parameterId: c.par('pH'), min: 6, max: 8, mandatory: false }, sona), 'opt').spec[0];
+const t3 = rnd.trial(Object.assign({}, c, { project: p3 }), { made: true });
+r = ok(api('rnd.result', { trialId: t3.trial.id, specLineId: opt.id, value: '7' }, lalu), 'opt res');
+check('no mandatory line: a good result leaves the trial testing, never passed', r.result.grade === 'good' && r.trialStatus === 'testing' && Store.get('rnd.trial', t3.trial.id).status === 'testing', r);
 check('the project marks pH and Moisture as having results; the other project\'s pH none', pg.spec.find(x => x.id === ph.id).hasResults && pg.spec.find(x => x.id === S['Moisture'].id).hasResults && !ok(api('rnd.projectGet', { id: p2.id }, hari), 'pg2').spec[0].hasResults);
 done();
