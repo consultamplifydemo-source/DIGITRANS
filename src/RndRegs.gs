@@ -9,7 +9,7 @@ var RND_REG_FN_ = {
     var projects = dtRndRegProjects_(), names = dtNames_(), cost = dtRndSeesCost_(user);
     var rows = Store.find('rnd.trial', function (t) {
       return t.company_id === user.companyId && f.inP(t.made_on || t.created_at) && (!f.project || t.project_id === f.project) && (!f.status || t.status === f.status);
-    }).sort(function (a, b) { return String(projects[a.project_id] && projects[a.project_id].name).localeCompare(String(projects[b.project_id] && projects[b.project_id].name)) || Number(a.version_no) - Number(b.version_no); }).map(function (t) {
+    }).sort(function (a, b) { return String(projects[a.project_id] ? projects[a.project_id].name : '').localeCompare(String(projects[b.project_id] ? projects[b.project_id].name : '')) || Number(a.version_no) - Number(b.version_no); }).map(function (t) {
       var pr = projects[t.project_id] || {}, o = { project: pr.name || '', trial: t.trial_no, version: Number(t.version_no), made_on: t.made_on || '', status: t.status };
       if (cost) { o.cost = dtRndNumOut_(t.cost_per_unit); o.target = dtRndNumOut_(pr.target_cost); }
       o.approved_by = t.status === 'approved' ? (names[t.decided_by] || '') : '';
@@ -41,7 +41,8 @@ var RND_REG_FN_ = {
     Store.find('rnd.stability_study', function (x) { return x.company_id === user.companyId; }).forEach(function (x) { studies[x.id] = x; });
     var rows = Store.find('rnd.stability_point', function (x) {
       var st = studies[x.study_id], t = st && trials[st.trial_id];
-      return t && f.inP(x.due_on) && (!f.project || t.project_id === f.project) && (!f.condition || st.condition === f.condition) && (!f.status || x.status === f.status);
+      var due = dtYmd_(x.due_on); return t && (f.inP(x.due_on) || (x.status === 'due' && due < today && (!f.status || f.status === 'due'))) &&   // a check still due and past due is always listed, whatever the period
+       (!f.project || t.project_id === f.project) && (!f.condition || st.condition === f.condition) && (!f.status || x.status === f.status);
     }).sort(function (a, b) { return String(dtYmd_(a.due_on)).localeCompare(String(dtYmd_(b.due_on))) || Number(a.day) - Number(b.day); }).map(function (x) {
       var st = studies[x.study_id], t = trials[st.trial_id], due = dtYmd_(x.due_on), late = x.status === 'due' && due < today ? dtSrDays_(due, today) : null;
       return { project: (projects[t.project_id] || {}).name || '', trial: t.trial_no, condition: st.condition, day: Number(x.day), due_on: x.due_on, status: x.status, late: late, done_on: x.done_on || '' };

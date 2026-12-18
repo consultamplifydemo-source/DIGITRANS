@@ -76,6 +76,16 @@ const mk = ok(api('rnd.trialSave', { projectId: c.project.id, batchSize: 10, bat
 const row = ok(run('rnd_trials', {}, hari), 'again').rows.filter(x => x.trial === mk.trial.no)[0];
 check('a trial of the DigiTrans account lists, never by its name', !!row);
 
+// ---- an overdue check is listed with no period at all, even from last month
+Tx.run('t', Auth.user(dt), tx => tx.update('rnd.stability_point', pts[1].id, { due_on: dtYmdAdd_(today, -45) }));
+r = ok(run('rnd_shelf', { from: dtYmdAdd_(today, 0) }), 'default window');
+check('with the default window the check that fell due 45 days ago is still listed, 45 days late', r.rows.some(x => x.day === 14 && x.late === 45), r.rows);
+check('…but not when the status asked is skipped', !ok(run('rnd_shelf', { status: 'skipped' }), 's').rows.some(x => x.day === 14));
+// ---- a trial approved by the DigiTrans account shows as System
+const t3 = rnd.trial(c, { made: true }).trial.id; first(t3);
+ok(api('rnd.approve', { id: t3 }, dt), 'dt approves');
+check('approved by the DigiTrans account reads System for Hari', ok(run('rnd_trials'), 'x').rows.filter(x => x.trial === Store.get('rnd.trial', t3).trial_no)[0].approved_by === 'System');
+
 // ---- RND off hides the registers
 ok(api('modules.apply', { changes: [{ code: 'RND', on: false }], reason: 'off' }, dt), 'off');
 check('with RND off the three are not listed and not run', !list(hari).some(n => /^14\./.test(n)) && !run('rnd_trials').ok);
