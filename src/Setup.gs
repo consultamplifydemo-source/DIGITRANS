@@ -53,15 +53,17 @@ function dtSetupDropCaches_() {
  * six minutes (Exceeded maximum execution time, no error of our own) still says where it was; healthCheck shows it. A mark is written at
  * most every 5 seconds unless forced, so it costs little.
  */
-var DT_SETUP_T0_ = 0, DT_SETUP_MARKED_ = 0;
+var DT_SETUP_T0_ = 0, DT_SETUP_MARKED_ = 0, DT_SETUP_TRAIL_ = [];
 function dtSetupMark_(what, force) {
   if (!DT_SETUP_T0_) return;
   var now = Date.now(); if (!force && now - DT_SETUP_MARKED_ < 5000) return;
   DT_SETUP_MARKED_ = now;
-  try { PropertiesService.getScriptProperties().setProperty('SETUP_STEP', String(what).slice(0, 200) + ' at ' + Math.round((now - DT_SETUP_T0_) / 1000) + ' s'); } catch (e) {}
+  var line = String(what).slice(0, 200) + ' at ' + Math.round((now - DT_SETUP_T0_) / 1000) + ' s';
+  DT_SETUP_TRAIL_.push(line); if (DT_SETUP_TRAIL_.length > 60) DT_SETUP_TRAIL_.shift();   // the last marks, so the step that takes the time shows
+  try { PropertiesService.getScriptProperties().setProperties({ SETUP_STEP: line, SETUP_TRAIL: DT_SETUP_TRAIL_.join('\n') }); } catch (e) {}
 }
 function dtSetupAllRun_() {
-  var t0 = Date.now(); DT_SETUP_T0_ = t0; DT_SETUP_MARKED_ = 0;
+  var t0 = Date.now(); DT_SETUP_T0_ = t0; DT_SETUP_MARKED_ = 0; DT_SETUP_TRAIL_ = [];
   dtSetupMark_('started', true);
   var log = [];
   var root = dtFolder_(dtRootPath_(), false);

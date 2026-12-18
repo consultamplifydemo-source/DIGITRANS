@@ -196,10 +196,11 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * Upgrade steps for an existing installation. Each one checks before it writes, so running setupAll again changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade, reading ' + schema + '.' + name); return dtReadTab_(book(schema).getSheetByName(name)); }
+  var nRead = 0, nUpd = 0;
+  function tab(schema, name) { nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')'); return dtReadTab_(book(schema).getSheetByName(name)); }
   // writes here go straight to the tab; dtSetupInsert_ and dtSetupUpdate_ drop the cached copy and renew the change mark (Drop 24.5)
   function add(schema, name, rows) { if (rows.length) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); } }   // dtSetupInsert_ renews the mark (Drop 24.5)
-  function upd(schema, name, row, changes) { dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
+  function upd(schema, name, row, changes) { nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); }   // dtSetupUpdate_ renews the mark (Drop 24.5)
 
   // 1. GST place of supply for exports
   if (!tab('mdm', 'gst_state').rows.some(function (x) { return String(x.code) === '96'; })) add('mdm', 'gst_state', [{ code: '96', name: 'Foreign country', is_union_territory: false }]);
