@@ -468,7 +468,7 @@ function apiRndTrialFile_(p, user) {
     Tx.run('rnd_trial_file', user, function (tx) {
       var cur = Store.get('rnd.trial', t.id);
       tx.update('rnd.trial', t.id, { files: JSON.stringify(dtRndFiles_(cur).concat(made)) });
-      tx.log('rnd.trial', t.id, 'update', 'Files added: ' + made.map(function (f) { return f.name; }).join(', '));
+      tx.log('rnd.trial', t.id, 'update', 'Files added (' + made.length + ')');   // no names: they reach the edit log and History
     });
   } catch (e) { dtDocsTrash_(made); throw e; }
   return { id: t.id, files: dtRndFiles_(Store.get('rnd.trial', t.id)) };
@@ -480,7 +480,7 @@ function apiRndFile_(p, user) {
   var t = dtRndRow_('rnd.trial', p.id, user), a = dtRndFiles_(t).filter(function (f) { return f.fileId === p.fileId; })[0];
   if (!a) throw new DtError('not_found', 'Not found');
   var f; try { f = DriveApp.getFileById(a.fileId); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
-  Tx.run('rnd_file_open', user, function (tx) { tx.log('rnd.trial', t.id, 'export', 'File opened: ' + a.name); });
+  Tx.run('rnd_file_open', user, function (tx) { tx.log('rnd.trial', t.id, 'export', 'File opened'); });
   return { name: a.name, mime: a.mime, dataUrl: 'data:' + a.mime + ';base64,' + Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
@@ -762,6 +762,7 @@ function apiRndApprove_(p, user) {
   Tx.run('rnd_trial_approve', user, function (tx) {
     var cur = Store.get('rnd.trial', t.id), proj = Store.get('rnd.project', pr.id);
     if (RND_APPROVE_TRIAL_.indexOf(cur.status) < 0 || proj.stage === 'dropped') throw new DtError('invalid', 'This trial was decided meanwhile');
+    if (!reason && (cur.status === 'failed' || dtRndShelfFlag_(t.id))) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why it is approved: it failed a test meanwhile' }]);
     if (proj.approved_trial_id && proj.approved_trial_id !== t.id) {
       var old = Store.get('rnd.trial', proj.approved_trial_id);
       if (old && old.status === 'approved') {

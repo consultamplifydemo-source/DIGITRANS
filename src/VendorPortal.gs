@@ -144,7 +144,7 @@ var PO_MONEY_LOG_ = {
   'purchase.po_amendment': ['value_before', 'value_after', 'changes']
 };
 /** Drop 26.6: the ingredients of a trial, its cost and the project's target cost, kept from people without rnd.trial_line.view in the edit log, History and the audit trail. */
-var RND_LOG_MASK_ = {'rnd.trial_line': ['item_id','qty','uom','pct','rate','amount','note'], 'rnd.trial': ['cost_total','cost_per_unit'], 'rnd.project': ['target_cost']};
+var RND_LOG_MASK_ = {'rnd.trial_line': ['item_id','qty','uom','pct','rate','amount','note'], 'rnd.trial': ['cost_total','cost_per_unit','files'], 'rnd.project': ['target_cost']};
 /** An edit-log row with the named keys of its before and after replaced by ***. */
 function dtKeysLogMask_(a, keys) {
   var m = function (v) {

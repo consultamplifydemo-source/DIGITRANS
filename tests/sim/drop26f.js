@@ -108,9 +108,10 @@ check('the night tells none of the stopped studies; the due list has none of the
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 const tf = ok(api('rnd.trialFile', { id: t1, files: [{ dataUrl: png, name: 'formula.png' }] }, sona), 'file');
 check('Hari sees the files of trial 1', get(t1).files.length === 1);
+ok(api('rnd.file', { id: t1, fileId: tf.files[0].fileId }, hari), 'open');   // logged as an export
 
 // ---- secrecy as Lalu (lab technician)
-const SECRET = ['Neem cake', 'Talc', 'Trichoderma', '381.5', '38.15'];
+const SECRET = ['Neem cake', 'Talc', 'Trichoderma', '381.5', '38.15', 'formula', tf.files[0].fileId];   // the file's name and Drive id too
 const clean = (what, x) => { const j = JSON.stringify(x), hit = SECRET.filter(w => j.indexOf(w) >= 0); check(what + ' holds no ingredient or cost', hit.length === 0, hit); };
 g = get(t1, lalu);
 clean('Lalu: rnd.trialGet', g);
