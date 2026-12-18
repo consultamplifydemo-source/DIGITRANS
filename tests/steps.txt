@@ -269,6 +269,7 @@ node tests/sim/drop2120.js
 node tests/sim/drop2121.js
 node tests/sim/scenario.js
 node tests/sim/drop26a.js
+node tests/sim/drop26b.js
 node tests/sim/upgrade26.js
 node tests/sim/pdfall.js drop5.js
 node tests/sim/pdfall.js drop51.js
