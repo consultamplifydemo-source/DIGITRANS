@@ -130,6 +130,16 @@ LINES.forEach(x => ok(api('rnd.result', { trialId: tid, specLineId: S[x].id, poi
 check('day 0 done and day 10 skipped: study 3 is done', Store.get('rnd.stability_point', q[0].id).status === 'done' && Store.get('rnd.stability_study', st3.id).status === 'done');
 check('the studies on the trial page: done, stopped, done', ok(api('rnd.trialGet', { id: tid }, lalu), 'gs').studies.map(x => x.status).join() === 'done,stopped,done');
 
+// ---- a fourth study: skipping its last due point makes it done (Drop 26.6)
+ok(start({ condition: 'c40', startOn: '2027-01-21', days: '0' }), 'study 4');
+const st4 = Store.find('rnd.stability_study', x => x.trial_id === tid && x.condition === 'c40')[0];
+let g4 = ok(api('rnd.trialGet', { id: tid }, sona), 'g4');
+check('its one point is offered Skip, the study Stop', g4.tests.cols.filter(x => x.studyId === st4.id).every(x => x.canSkip === true) && g4.studies.filter(x => x.id === st4.id)[0].canStop === true);
+ok(api('rnd.pointSkip', { id: pointsOf(st4.id)[0].id, reason: 'Oven failed' }, sona), 'skip last');
+check('skipping the last due point of a running study makes the study done', Store.get('rnd.stability_study', st4.id).status === 'done' && pointsOf(st4.id)[0].status === 'skipped');
+g4 = ok(api('rnd.trialGet', { id: tid }, sona), 'g4b');
+check('…and it offers no Stop or Skip any more', g4.studies.filter(x => x.id === st4.id)[0].canStop === false && g4.tests.cols.filter(x => x.studyId === st4.id).every(x => x.canSkip === false));
+
 // ---- the edit log
 const logs = Store.find('wf.audit_log', a => [st1.id, st2.id, st3.id].indexOf(a.record_id) >= 0);
 check('the studies are in the edit log (started, stopped)', logs.some(a => a.record_id === st2.id && /Roof leaks/.test(a.reason || '')), logs.map(a => a.action + ' ' + (a.reason || '')));

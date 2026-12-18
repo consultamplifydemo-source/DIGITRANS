@@ -124,6 +124,7 @@ var SEALED_LOG_KEYS_ = ['rate', 'discount_pct', 'fx_price', 'freight', 'taxable_
 function dtLogMask_(user, a) {
   if (a && a.schema_table === 'fin.provision_run' && !user.can('hr.payroll_run.view')) return dtProvLogMask_(a);   // per-person figures only for who sees payroll, as on the screen
   if (a && PO_MONEY_LOG_[a.schema_table] && !user.can('purchase.po_line.view')) return dtKeysLogMask_(a, PO_MONEY_LOG_[a.schema_table]);   // 12 Dec 2026: gate security sees an order's history without its rates and totals, as on the order
+  if (a && RND_LOG_MASK_[a.schema_table] && !user.can('rnd.trial_line.view')) return dtKeysLogMask_(a, RND_LOG_MASK_[a.schema_table]);   // Drop 26.6: a formulation and its cost only for who sees them on the trial
   if (!a || !/^purchase\.supplier_quote(_line)?$/.test(a.schema_table)) return a;
   var q = a.schema_table === 'purchase.supplier_quote' ? Store.get('purchase.supplier_quote', a.record_id) : (function () { var l = Store.get('purchase.supplier_quote_line', a.record_id); return l ? Store.get('purchase.supplier_quote', l.supplier_quote_id) : null; })();
   if (!q || !dtQuoteSealed_(user, q)) return a;
@@ -142,6 +143,8 @@ var PO_MONEY_LOG_ = {
   'purchase.po_line': ['rate', 'discount_pct', 'net_rate', 'fx_price', 'fx_net'],
   'purchase.po_amendment': ['value_before', 'value_after', 'changes']
 };
+/** Drop 26.6: the ingredients of a trial, its cost and the project's target cost, kept from people without rnd.trial_line.view in the edit log, History and the audit trail. */
+var RND_LOG_MASK_ = {'rnd.trial_line': ['item_id','qty','uom','pct','rate','amount','note'], 'rnd.trial': ['cost_total','cost_per_unit'], 'rnd.project': ['target_cost']};
 /** An edit-log row with the named keys of its before and after replaced by ***. */
 function dtKeysLogMask_(a, keys) {
   var m = function (v) {

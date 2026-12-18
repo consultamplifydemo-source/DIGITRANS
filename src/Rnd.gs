@@ -6,7 +6,7 @@
  * Every action starts with dtRndOn_ (the module is on and its tables are there). Nothing here posts stock or journals.
  *
  * Sections: 1 shared helpers · 2 projects · 3 parameter library · 4 specification · 5 trials (Drop 26.3) · 6 test results (Drop 26.4) ·
- * 7 shelf-life studies and reminders (Drop 26.5). Later drops add approval.
+ * 7 shelf-life studies and reminders (Drop 26.5) · 8 approval (Drop 26.6).
  */
 var RND_ACTIONS = {
   'rnd.home': { fn: function (p, u) { return apiRndHome_(p, u); } },   // its right is checked inside, after the module: RND off answers module_off
@@ -24,12 +24,14 @@ var RND_ACTIONS = {
   'rnd.trialMade': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialMade_(p, u); } },
   'rnd.trialDrop': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndTrialDrop_(p, u); } },   // who may is checked inside: the maker, the creator or an approver
   'rnd.trialFile': { p: 'rnd.trial.edit', fn: function (p, u) { return apiRndTrialFile_(p, u); } },
-  'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } },
+  'rnd.file': { p: 'rnd.trial.view', fn: function (p, u) { return apiRndFile_(p, u); } },   // and rnd.trial_line.view, checked inside: files may hold the formulation
   'rnd.result': { p: 'rnd.test_result.create', fn: function (p, u) { return apiRndResult_(p, u); } },
   'rnd.studyStart': { p: 'rnd.stability_study.create', fn: function (p, u) { return apiRndStudyStart_(p, u); } },
   'rnd.studyStop': { p: 'rnd.stability_study.edit', fn: function (p, u) { return apiRndStudyStop_(p, u); } },
   'rnd.pointSkip': { p: 'rnd.stability_point.edit', fn: function (p, u) { return apiRndPointSkip_(p, u); } },
-  'rnd.due': { p: 'rnd.stability_point.view', fn: function (p, u) { return apiRndDue_(p, u); } }
+  'rnd.due': { p: 'rnd.stability_point.view', fn: function (p, u) { return apiRndDue_(p, u); } },
+  'rnd.approve': { fn: function (p, u) { return apiRndApprove_(p, u); } },   // rnd.trial.approve, checked inside after the module: RND off answers module_off
+  'rnd.reject': { fn: function (p, u) { return apiRndReject_(p, u); } }
 };
 dtIndRegister_(RND_ACTIONS);
 
@@ -146,6 +148,7 @@ function apiRndProjectStage_(p, user) {
   if (stage !== 'trials' && !reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why' }]);
   Tx.run('rnd_project_stage', user, function (tx) {
     tx.update('rnd.project', x.id, { stage: stage, stage_reason: reason });
+    if (stage === 'dropped') dtRndStopStudies_(tx, dtRndTrialsOf_(x.id).map(function (t) { return t.id; }), reason);   // Drop 26.6
     tx.log('rnd.project', x.id, 'status', dtRndWord_(x.stage) + ' → ' + dtRndWord_(stage) + (reason ? ': ' + reason : ''));
   });
   return apiRndProjectGet_({ id: x.id }, user);
@@ -325,7 +328,8 @@ function apiRndTrialGet_(p, user) {
   var out = { trial: trial, parent: par ? { id: par.id, no: par.trial_no, version: Number(par.version_no) } : null,
     children: Store.find('rnd.trial', function (c) { return c.parent_trial_id === t.id; }).sort(function (a, b) { return Number(a.version_no) - Number(b.version_no); })
       .map(function (c) { return { id: c.id, no: c.trial_no, version: Number(c.version_no), status: c.status }; }),
-    files: dtRndFiles_(t), tests: dtRndTests_(t.id), studies: dtRndStudies_(t.id) };
+    tests: dtRndTests_(t.id), studies: dtRndStudies_(t.id) };
+  if (cost) out.files = dtRndFiles_(t);   // Drop 26.6: files may hold the formulation; the lab technician files results instead
   trial.shelfFlag = dtRndShelfFlag_(t.id);
   if (cost) {
     trial.costTotal = dtRndNumOut_(t.cost_total); trial.costPerUnit = dtRndNumOut_(t.cost_per_unit); trial.target = dtRndNumOut_(pr.target_cost);
@@ -337,13 +341,18 @@ function apiRndTrialGet_(p, user) {
     });
   }
   var lines = user.can('rnd.trial_line.edit'), mine = t.made_by_user_id === user.id || t.created_by === user.id;
+  // Drop 26.6: each study and each check point says whether this person may stop or skip it; the trial's own flags only when one may
+  var mayStop = user.can('rnd.stability_study.edit'), maySkip = user.can('rnd.stability_point.edit'), running = {};
+  out.studies.forEach(function (x) { x.canStop = mayStop && x.status === 'running'; if (x.status === 'running') running[x.id] = true; });
+  out.tests.cols.forEach(function (c) { if (c.pointId) c.canSkip = maySkip && c.status === 'due' && !!running[c.studyId]; });
   out.can = { edit: open && draft && user.can('rnd.trial.edit') && lines, made: open && draft && user.can('rnd.trial.edit'),
     version: open && user.can('rnd.trial.create') && user.can('rnd.trial_line.create'),
     drop: RND_OPEN_TRIAL_.indexOf(t.status) >= 0 && (mine || user.can('rnd.trial.approve')),
-    approve: false, reject: false,   // Drop 26.6
-    study: open && user.can('rnd.stability_study.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0, stopStudy: user.can('rnd.stability_study.edit'), skip: user.can('rnd.stability_point.edit'),
+    approve: dtRndMayDecide_(user, t, pr, RND_APPROVE_TRIAL_), reject: dtRndMayDecide_(user, t, pr, RND_DECIDE_TRIAL_),
+    study: open && user.can('rnd.stability_study.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0,
+    stopStudy: out.studies.some(function (x) { return x.canStop; }), skip: out.tests.cols.some(function (c) { return !!c.canSkip; }),
     test: open && user.can('rnd.test_result.create') && RND_RESULT_TRIAL_.indexOf(t.status) >= 0,
-    file: t.status !== 'dropped' && user.can('rnd.trial.edit') };
+    file: t.status !== 'dropped' && user.can('rnd.trial.edit') && cost };
   return out;
 }
 /** Write a plan's lines onto a trial: the old lines changed in place by order, new ones added, the rest taken out (soft delete). */
@@ -432,6 +441,7 @@ function apiRndTrialDrop_(p, user) {
     if (RND_OPEN_TRIAL_.indexOf(Store.get('rnd.trial', t.id).status) < 0) throw new DtError('invalid', 'This trial was decided meanwhile');
     tx.update('rnd.trial', t.id, { status: 'dropped', decided_by: user.id, decided_at: new Date(), decision_note: reason });
     tx.log('rnd.trial', t.id, 'status', dtRndWord_(t.status) + ' → ' + dtRndWord_('dropped') + ': ' + reason);
+    dtRndStopStudies_(tx, [t.id], reason);   // Drop 26.6
   });
   return apiRndTrialGet_({ id: t.id }, user);
 }
@@ -444,6 +454,7 @@ var RND_MAX_FILES_ = 20;
 /** rnd.trialFile {id, files: [{dataUrl, name}]}: photos and reports (PDF, JPG, PNG; 5 MB each) filed in Drive and kept on the trial. */
 function apiRndTrialFile_(p, user) {
   dtRndOn_(user);
+  if (!dtRndSeesCost_(user)) throw new DtError('no_access', 'msg.no_access');   // Drop 26.6: trial files may hold the formulation
   var t = dtRndRow_('rnd.trial', p.id, user), errs = [];
   if (t.status === 'dropped') throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ': it cannot be changed');
   var files = dtVoucherFilesIn_(p.files, errs);
@@ -462,9 +473,10 @@ function apiRndTrialFile_(p, user) {
   } catch (e) { dtDocsTrash_(made); throw e; }
   return { id: t.id, files: dtRndFiles_(Store.get('rnd.trial', t.id)) };
 }
-/** rnd.file {id, fileId}: a file of the trial, for anyone who sees trials; logged as an export. */
+/** rnd.file {id, fileId}: a file of the trial, for anyone who sees its formulation (Drop 26.6); logged as an export. */
 function apiRndFile_(p, user) {
   dtRndOn_(user);
+  if (!dtRndSeesCost_(user)) throw new DtError('no_access', 'msg.no_access');
   var t = dtRndRow_('rnd.trial', p.id, user), a = dtRndFiles_(t).filter(function (f) { return f.fileId === p.fileId; })[0];
   if (!a) throw new DtError('not_found', 'Not found');
   var f; try { f = DriveApp.getFileById(a.fileId); } catch (e) { throw new DtError('not_found', 'The file is no longer in Drive'); }
@@ -711,4 +723,71 @@ function dtRndNightly_(user) {
     });
   });
   return { told: due.length };
+}
+
+/* ---------------------------------------------------------------- 8. approval (Drop 26.6) */
+var RND_APPROVE_TRIAL_ = ['passed', 'failed'];   // a trial in these may be approved (failed with a reason)
+/** Inside a save: the running studies of these trials are stopped with the reason, their due points skipped with it (a dropped or rejected trial, a dropped project). */
+function dtRndStopStudies_(tx, tids, reason) {
+  if (!Config.has('rnd.stability_study') || !tids.length) return;
+  var want = {}; tids.forEach(function (id) { want[id] = true; });
+  Store.find('rnd.stability_study', function (x) { return want[x.trial_id] && x.status === 'running'; }).forEach(function (st) {
+    Store.find('rnd.stability_point', function (x) { return x.study_id === st.id && x.status === 'due'; }).forEach(function (x) { tx.update('rnd.stability_point', x.id, { status: 'skipped', skip_reason: reason }); });
+    tx.update('rnd.stability_study', st.id, { status: 'stopped', stop_reason: reason });
+    tx.log('rnd.stability_study', st.id, 'status', dtRndWord_('running') + ' → ' + dtRndWord_('stopped') + ': ' + reason);
+  });
+}
+/** May this person approve or reject the trial (its status in `statuses`)? An approver, never its maker nor whoever saved it, the project not dropped. */
+function dtRndMayDecide_(user, t, pr, statuses) {
+  return user.can('rnd.trial.approve') && t.made_by_user_id !== user.id && t.created_by !== user.id && pr.stage !== 'dropped' && statuses.indexOf(t.status) >= 0;
+}
+/** The checks both decisions share: the right, someone else than the maker or the person who saved it, the project open. -> {t, pr} */
+function dtRndDecideCheck_(p, user) {
+  dtRndOn_(user);
+  if (!user.can('rnd.trial.approve')) throw new DtError('no_access', 'msg.no_access');
+  var t = dtRndRow_('rnd.trial', p.id, user), pr = dtRndRow_('rnd.project', t.project_id, user);
+  if (t.made_by_user_id === user.id || t.created_by === user.id) throw new DtError('no_access', 'Someone other than the person who made or saved the trial decides it');
+  if (pr.stage === 'dropped') throw new DtError('invalid', 'This project is ' + dtRndWord_(pr.stage) + ': it cannot be changed');
+  return { t: t, pr: pr };
+}
+/**
+ * rnd.approve {id, reason?}: a passed trial is approved; a failed one, or a passed one with a shelf-life flag, only with a reason. The
+ * project is approved and points at it; a trial approved earlier in the project goes back to the status its first tests give.
+ */
+function apiRndApprove_(p, user) {
+  var x = dtRndDecideCheck_(p, user), t = x.t, pr = x.pr, reason = dtRndText_(p.reason);
+  if (RND_APPROVE_TRIAL_.indexOf(t.status) < 0) throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ': only a trial that ' + dtRndWord_('passed') + ' or ' + dtRndWord_('failed') + ' is approved');
+  if (!reason && t.status === 'failed') throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'This trial failed its tests: say why it is approved' }]);
+  if (!reason && dtRndShelfFlag_(t.id)) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'A mandatory check failed in the shelf-life study: say why it is approved' }]);
+  Tx.run('rnd_trial_approve', user, function (tx) {
+    var cur = Store.get('rnd.trial', t.id), proj = Store.get('rnd.project', pr.id);
+    if (RND_APPROVE_TRIAL_.indexOf(cur.status) < 0 || proj.stage === 'dropped') throw new DtError('invalid', 'This trial was decided meanwhile');
+    if (proj.approved_trial_id && proj.approved_trial_id !== t.id) {
+      var old = Store.get('rnd.trial', proj.approved_trial_id);
+      if (old && old.status === 'approved') {
+        var back = dtRndFirstStatus_(pr.id, dtRndLatest_(old.id)) === 'failed' ? 'failed' : 'passed';
+        tx.update('rnd.trial', old.id, { status: back });
+        tx.log('rnd.trial', old.id, 'status', dtRndWord_('approved') + ' → ' + dtRndWord_(back) + ': ' + t.trial_no + ' approved instead');
+      }
+    }
+    tx.update('rnd.trial', t.id, { status: 'approved', decided_by: user.id, decided_at: new Date(), decision_note: reason }, p.version);
+    tx.log('rnd.trial', t.id, 'approve', dtRndWord_(cur.status) + ' → ' + dtRndWord_('approved') + (reason ? ': ' + reason : ''));
+    tx.update('rnd.project', pr.id, { stage: 'approved', approved_trial_id: t.id });
+    if (proj.stage !== 'approved') tx.log('rnd.project', pr.id, 'status', dtRndWord_(proj.stage) + ' → ' + dtRndWord_('approved') + ': ' + t.trial_no);
+  });
+  return apiRndTrialGet_({ id: t.id }, user);
+}
+/** rnd.reject {id, reason}: a made, testing, passed or failed trial is rejected with a reason; its running studies stop. */
+function apiRndReject_(p, user) {
+  var x = dtRndDecideCheck_(p, user), t = x.t, reason = dtRndText_(p.reason);
+  if (RND_DECIDE_TRIAL_.indexOf(t.status) < 0) throw new DtError('invalid', 'This trial is ' + dtRndWord_(t.status) + ': it cannot be rejected');
+  if (!reason) throw new DtError('invalid', 'invalid', [{ field: 'reason', message: 'Say why the trial is rejected' }]);
+  Tx.run('rnd_trial_reject', user, function (tx) {
+    var cur = Store.get('rnd.trial', t.id);
+    if (RND_DECIDE_TRIAL_.indexOf(cur.status) < 0) throw new DtError('invalid', 'This trial was decided meanwhile');
+    tx.update('rnd.trial', t.id, { status: 'rejected', decided_by: user.id, decided_at: new Date(), decision_note: reason }, p.version);
+    tx.log('rnd.trial', t.id, 'reject', dtRndWord_(cur.status) + ' → ' + dtRndWord_('rejected') + ': ' + reason);
+    dtRndStopStudies_(tx, [t.id], reason);
+  });
+  return apiRndTrialGet_({ id: t.id }, user);
 }
