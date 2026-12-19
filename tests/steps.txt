@@ -281,3 +281,5 @@ node tests/sim/help802.js
 node tests/sim/parity-main.js
 node tests/sim/ownerchecklist.js
 node tests/sim/setupmark.js
+node tests/sim/modoff.js
+node tests/sim/uimodoff.js

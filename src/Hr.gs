@@ -140,6 +140,11 @@ function dtNextEmpCode_(user) {
 }
 
 /* ---------------------------------------------------------------- lookups */
+/** Columns of a table whose module is switched off for the company: a save keeps their old value (Rules.check), so a form leaves them out. */
+function dtOffCols_(user, full) {
+  var mods = (user && user.modules) || {};
+  return Config.table(full).cols.filter(function (c) { return c.m && mods[c.m] === false; }).map(function (c) { return c.n; });
+}
 function apiHrLookups_(p, user) {
   var des = Store.find('mdm.designation', function (d) { return d.company_id === user.companyId && d.status !== 'inactive'; });
   var depts = {}; Store.all('mdm.department').forEach(function (d) { depts[d.code] = d.name; });
@@ -160,6 +165,7 @@ function apiHrLookups_(p, user) {
     rules: Store.find('mdm.work_rule', function (r) { return r.status === 'active'; }).map(function (r) { return { id: r.id, code: r.code, name: r.name }; }),
     shifts: Store.find('mdm.shift', function (x) { return x.status === 'active'; }).map(function (x) { return { id: x.id, code: x.code, name: x.name, start: x.start_time, end: x.end_time }; }),
     nextCode: dtNextEmpCode_(user),
+    offCols: dtOffCols_(user, 'mdm.employee'),   // 19 Dec 2026: columns of a module switched off (kept as they are on a save): the form leaves them out
     can: { edit: user.can('mdm.employee.edit'), create: user.can('mdm.employee.create'), sensitive: user.can('mdm.employee.view_sensitive'), access: user.can('mdm.employee.access'),
       bank: user.can('mdm.employee.bank_verify'), move: user.can('hr.position_history.create'), exit: user.can('mdm.employee.exit'), assets: user.can('hr.asset_issue.create'),
       docs: user.can('hr.document.view'), positions: user.can('mdm.position.create') || user.can('mdm.position.edit'), approvePositions: user.can('mdm.position.approve'), sites: user.can('mdm.work_site.edit') || user.can('mdm.work_site.create'),
