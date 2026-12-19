@@ -1321,7 +1321,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 
 | What if… | What to do or know |
 |---|---|
-| It comes in bags or boxes | Pick the unit next to the quantity (2 BAG). The request keeps it as asked and works it out in the stock unit; the rate follows the unit. |
+| It comes in bags or boxes | Pick the unit next to the quantity (2 BAG). The request keeps it as asked and works it out in the stock unit; the rate follows the unit. The duplicate warning counts what is already on order in the stock unit too: 2 BAG of 50 kg on order shows as 100 KGS. |
 | The store has it | The store gives it to you from stock. Purchase is not involved. |
 | It was deferred | Purchase has set a later date. The notice tells you the date. |
 | It was turned down | The notice gives the reason. Send a new request if it is still needed. |
@@ -2118,6 +2118,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | Critical level | The purchase cannot wait. The alert blinks, and Production and the GM are told too. |
 | Set the levels | Levels are set on each item under Stock, quality and lab. The critical alert is switched on item by item. |
 | "Ask to buy" is missing | Ask to buy and Most to keep show only for people who may ask to buy. Ask whoever looks after users (your System administrator), or tell the store. Most to keep does not show on a line already above it. |
+| It is ordered in bags or boxes | What is on order is counted in the stock unit: 2 BAG of 50 kg on order counts as 100 KGS. The same goes for Check reorder levels and the day-end count, so an item already ordered in bags is not shown as short again. |
 
 ### Add stock
 

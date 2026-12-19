@@ -1,0 +1,241 @@
+{
+ "a-home": {
+  "id": "a-home",
+  "anchor": "tour-home-and-the-side-menu",
+  "title": "Home for the Accountant: the tiles of the work you may do",
+  "legend": [
+   "Vouchers: entries made by hand.",
+   "Supplier bills: vendors’ bills matched with the orders.",
+   "Books of account: ledgers, day book, cash and bank books.",
+   "GST returns."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-coa": {
+  "id": "a-coa",
+  "anchor": "s-1-1",
+  "title": "Chart of accounts",
+  "legend": [
+   "Add a group under another group.",
+   "Add a ledger: code, name, group and Schedule III line."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-banks": {
+  "id": "a-banks",
+  "anchor": "s-1-2",
+  "title": "Bank and cash accounts on the Chart of accounts",
+  "legend": [
+   "Add a bank account: its own ledger is made with it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-opening": {
+  "id": "a-opening",
+  "anchor": "s-1-3",
+  "title": "Opening balances",
+  "legend": [
+   "Post the opening balances: only the Accounts Manager sees it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-vouchers": {
+  "id": "a-vouchers",
+  "anchor": "s-5-1",
+  "title": "Vouchers: the list",
+  "legend": [
+   "New voucher: journal, payment, receipt or contra."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-vform": {
+  "id": "a-vform",
+  "anchor": "s-5-1",
+  "title": "A new journal voucher",
+  "legend": [
+   "Save: a draft with its number; someone else posts it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-vview": {
+  "id": "a-vview",
+  "anchor": "s-5-2",
+  "title": "A draft payment voucher, opened by the Accounts Manager to post",
+  "legend": [
+   "Post: by someone other than the person who made it, within their limit."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-pbills": {
+  "id": "a-pbills",
+  "anchor": "s-3-1",
+  "title": "Supplier bills",
+  "legend": [
+   "Overdue: bills with something still to pay after their due date."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-queue": {
+  "id": "a-queue",
+  "anchor": "s-4-3",
+  "title": "The payment queue",
+  "legend": [
+   "Bank file: one row a vendor, in the bank’s layout."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-petty": {
+  "id": "a-petty",
+  "anchor": "ch-6",
+  "title": "Petty cash",
+  "legend": [
+   "Set up: who keeps the box and its float."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-books": {
+  "id": "a-books",
+  "anchor": "s-7-1",
+  "title": "Books of account",
+  "legend": [
+   "Ledger, Day book, Cash book or Bank book.",
+   "Show the entries with the running balance."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-statements": {
+  "id": "a-statements",
+  "anchor": "s-7-2",
+  "title": "Statements and ageing",
+  "legend": [
+   "Ageing: unpaid amounts by days past due."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-bankrecon": {
+  "id": "a-bankrecon",
+  "anchor": "s-8-1",
+  "title": "Bank reconciliation",
+  "legend": [
+   "Bring in a statement downloaded from the bank."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-cheques": {
+  "id": "a-cheques",
+  "anchor": "s-8-4",
+  "title": "Cheque register",
+  "legend": [
+   "Add a post-dated cheque: nothing is posted until its date."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-gst": {
+  "id": "a-gst",
+  "anchor": "ch-9",
+  "title": "GST returns for a month",
+  "legend": [
+   "The tabs: GSTR-1, input credit, GSTR-3B, challans, e-invoice."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-tds": {
+  "id": "a-tds",
+  "anchor": "ch-10",
+  "title": "TDS and TCS",
+  "legend": [
+   "The tabs: to deposit, challans, quarterly returns, kept back from us, TCS set-up."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-fa": {
+  "id": "a-fa",
+  "anchor": "ch-11",
+  "title": "Fixed assets",
+  "legend": [
+   "To capitalise: capital goods bought, waiting to become assets.",
+   "Depreciation runs."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-pe": {
+  "id": "a-pe",
+  "anchor": "s-12-1",
+  "title": "Month and year end",
+  "legend": [
+   "The tabs: months, recurring and prepaid, closing stock, staff provisions, year end.",
+   "Before you lock: what is still to do in that month.",
+   "Lock the month, all of it or one area (Accounts Manager)."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-finals": {
+  "id": "a-finals",
+  "anchor": "ch-13",
+  "title": "Final statements",
+  "legend": [
+   "The tabs: balance sheet, profit and loss, cash flow, trial balance, notes.",
+   "Print, or Excel of the tab on screen."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-budgets": {
+  "id": "a-budgets",
+  "anchor": "ch-14",
+  "title": "Budgets",
+  "legend": [
+   "The tabs: budget and actual, budgets, over budget, cost centres.",
+   "Print or Excel."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "a-verify": {
+  "id": "a-verify",
+  "anchor": "ch-19",
+  "title": "Verify",
+  "legend": [],
+  "note": "",
+  "phone": false,
+  "after": ""
+ }
+}
