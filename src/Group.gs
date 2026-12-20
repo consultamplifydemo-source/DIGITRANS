@@ -159,6 +159,7 @@ function dtGroupTopUp_() {
     'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.message_template': function (r) { return r.code; }, 'mdm.number_series': null };
   var fyName = {}; Store.acrossCompanies(function () { return Store.all('mdm.fiscal_year'); }).forEach(function (y) { fyName[y.id] = y.name; });
   cs.slice(1).forEach(function (c) {
+    if (typeof dtSetupMark_ === 'function') dtSetupMark_('group top-up, ' + dtCoName_(c), true);
     Store.scope(first.id);
     var sys = Jobs.sysUser(first.id); if (!sys) return;
     var src = {}; Object.keys(keys).forEach(function (t) { src[t] = Store.find(t, function (r) { return r.company_id === first.id; }); });

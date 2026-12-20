@@ -530,8 +530,10 @@ var Tx = {
         var row = {}; Object.keys(before).forEach(function (k) { if (k !== '_row') row[k] = before[k]; });
         var diffB = {}, diffA = {};
         var partKeep = typeof DT_PAGE_SAVE_ !== 'undefined' && DT_PAGE_SAVE_ && user && user.partsOff && !user.isDigiTrans ? dtPartCols_(user.partsOff, full) : null;   // Drop 22: not in the edit log either
+        // 19 Dec 2026: a column of a module switched off keeps its old value (Rules.check); leave it out here too, so the edit log never shows a change that was not written
+        var modOff = {}; if (user && user.modules) Config.table(full).cols.forEach(function (c) { if (c.m && user.modules[c.m] === false) modOff[c.n] = true; });
         Object.keys(changes).forEach(function (k) {
-          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0 || (partKeep && partKeep[k])) return;
+          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0 || (partKeep && partKeep[k]) || modOff[k]) return;
           if (String(before[k]) !== String(changes[k])) { diffB[k] = before[k]; diffA[k] = changes[k]; row[k] = changes[k]; }
         });
         if (!Object.keys(diffA).length) return row;

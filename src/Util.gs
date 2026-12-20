@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'demo_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: '3.09',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: '3.10',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
 };
@@ -36,6 +36,7 @@ function healthCheck() {
   if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');
   var out = { dd: DT.DD_VERSION, sheetDd: '', companies: [], jobs: [] };
   try { out.sheetDd = PropertiesService.getScriptProperties().getProperty('DD_VERSION') || ''; } catch (e) {}   // the dictionary setupAll last copied in
+  try { var pp = PropertiesService.getScriptProperties(); out.setup = { tabs: pp.getProperty('SETUP_TABS') || '', step: pp.getProperty('SETUP_STEP') || '', trail: pp.getProperty('SETUP_TRAIL') || '', doneAt: pp.getProperty('SETUP_DONE_AT') || '' }; } catch (e) {}   // 18 Dec 2026: how far setupAll got
   Store.acrossCompanies(function () {
     Store.all('mdm.company').forEach(function (co) {
       var st = {}, led = {}, ser = {};

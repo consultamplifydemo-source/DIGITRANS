@@ -7919,7 +7919,24 @@ function drawEmployeeForm() {
       }).join('') + '</div>' : '') + '</div>' +
       (e.changes.length ? '<div class="card"><b>' + esc(T('page.profile_changes', 'Profile changes')) + '</b>' + changeRows(e.changes, false) + '</div>' : '') + '<div id="ef_people"></div></main>';
   } else html += '</main>';
-  $('#app').innerHTML = html; if (e && e.id && $('#ef_people')) efPeople(e.id);   /* Drop 20.2, 20.4: reviews and training */
+  $('#app').innerHTML = html; efHideOff(L.offCols); if (e && e.id && $('#ef_people')) efPeople(e.id);   /* Drop 20.2, 20.4: reviews and training */
+}
+/** 19 Dec 2026: fields of a module switched off for the company are not kept by a save, so they are not offered; a card or a group left empty goes too. */
+function efHideOff(cols) {
+  if (!cols || !cols.length) return;
+  var off = {}; cols.forEach(function (c) { off[c] = true; });
+  if (off.probation_days && $('#ef_probend')) off._probend = true;
+  var cards = [];
+  [].slice.call(document.querySelectorAll('#app main [data-f]')).forEach(function (el) {
+    var lab = el.closest('label.f'); if (!lab || !(off[el.getAttribute('data-f')] || (off._probend && el.id === 'ef_probend'))) return;
+    lab.style.display = 'none'; var cd = lab.closest('.card'); if (cd && cards.indexOf(cd) < 0) cards.push(cd);
+  });
+  if (off._probend) { var pe = $('#ef_probend').closest('label.f'); if (pe) pe.style.display = 'none'; }
+  var shown = function (box) { return [].slice.call(box.querySelectorAll('label.f')).some(function (l) { return l.style.display !== 'none'; }); };
+  cards.forEach(function (cd) {
+    [].slice.call(cd.querySelectorAll('.form2')).forEach(function (f) { if (!shown(f)) { f.style.display = 'none'; var h = f.previousElementSibling; if (h && h.tagName === 'B') h.style.display = 'none'; } });
+    if (!shown(cd) && !cd.querySelector('button')) cd.style.display = 'none';
+  });
 }
 function efPosPicked() { var p = (S.efL.positions || []).filter(function (x) { return x.id === v('ef_pos'); })[0]; if (p && p.site && $('#ef_site')) $('#ef_site').value = p.site; }
 function saveEmployee() {

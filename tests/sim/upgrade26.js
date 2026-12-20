@@ -1,4 +1,4 @@
-// Upgrade from main before Drop 26 (commit 1efbeb9, dd-3.08) to Drop 26.1 (dd-3.09): department D7, the rnd file and its
+// Upgrade from main before Drop 26 (commit 1efbeb9, dd-3.08) to Drop 26.1 (dd-3.10): department D7, the rnd file and its
 // tabs, module RND, the R&D job roles and their designations, the number series RDP and RDT and the parameter library.
 // The old tree is taken from git into a temporary folder; old data must stay as it was; a second setupAll adds nothing.
 const fs = require('fs'), vm = require('vm'), path = require('path'), os = require('os'), cp = require('child_process');
@@ -44,7 +44,7 @@ const old = JSON.stringify(snap());
 
 // ---- 2. push Drop 26.1 and run setupAll
 loadTree(NEW);
-check('new code is dd-3.09', DT.DD_VERSION === '3.09', DT.DD_VERSION);
+check('new code is dd-3.10', DT.DD_VERSION === '3.10', DT.DD_VERSION);
 const log = setupAll(); Store._memo = {}; Store._known = {};
 check('setup reports the dictionary update', log.includes('Dictionary updated to dd-' + DT.DD_VERSION), log.filter(l => /Dictionary/.test(l)));
 check('the rnd file is made', log.some(l => /Created file demo_rnd/.test(l)) && Store.all('cfg.files').some(f => f.schema === 'rnd'), log.filter(l => /file/i.test(l)));

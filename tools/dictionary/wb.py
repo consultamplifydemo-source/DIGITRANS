@@ -579,6 +579,7 @@ def grants(role):
             if act in ("approve","view","export") or code in ("mdm.vendor.edit","mdm.party.contacts","purchase.vendor_review.create","purchase.vendor_review.edit"): out.add(code)
             continue
         if role == "OWNER":
+            if code in ("mdm.item_checklist.create","mdm.item_checklist.edit"): out.add(code)   # 18 Dec 2026: Amplify decided the owner makes and changes checklists
             if act in ("approve","view","export") or tbl in ("mdm.company","mdm.group_entity","mdm.authority_rule","mdm.decision_right","mdm.company_profile","mdm.branch","mdm.reason_code","wf.alert_rule"): out.add(code)
             if act == "view_sensitive": out.add(code)
             continue
