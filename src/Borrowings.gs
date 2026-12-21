@@ -249,7 +249,7 @@ function apiBorApprove_(p, user) {
   Tx.run('loan_approve', user, function (tx) {
     var ledId = b.ledger_id;
     if (!ledId) {
-      var g = Store.find('mdm.ledger_group', function (x) { return x.company_id === user.companyId && x.name === (dtBorGiven_(b) ? 'Loans given' : 'Loans and borrowings'); })[0] || Store.find('mdm.ledger_group', function (x) { return x.company_id === user.companyId && x.name === (dtBorGiven_(b) ? 'Assets' : 'Liabilities'); })[0];
+      var g = Store.find('mdm.ledger_group', function (x) { return x.company_id === user.companyId && dtNameIs_(x.name, dtBorGiven_(b) ? 'Loans given' : 'Loans and borrowings'); })[0] || Store.find('mdm.ledger_group', function (x) { return x.company_id === user.companyId && dtNameIs_(x.name, dtBorGiven_(b) ? 'Assets' : 'Liabilities'); })[0];
       var codes = {}, n = dtBorGiven_(b) ? 1760 : 2600; Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId; }).forEach(function (l) { codes[String(l.code)] = true; }); while (codes[String(n)]) n++;
       ledId = tx.insert('mdm.ledger', { code: String(n), name: ((dtBorGiven_(b) ? 'Loan given: ' : 'Loan: ') + b.name).slice(0, 80), ledger_group_id: g.id, ledger_type: 'loan', cost_centre_required: false, allow_manual_posting: false, sch3_line: dtBorGiven_(b) ? 'lt_loans_advances' : 'lt_borrowings', status: 'active' }).id;
     } else tx.update('mdm.ledger', ledId, { allow_manual_posting: false });
@@ -266,7 +266,7 @@ function apiBorCancel_(p, user) {
   if (b.status !== 'draft' && b.status !== 'approved') throw new DtError('invalid', 'This loan has started: it is closed when it is paid back');
   if (dtBorTxns_(b.id).length) throw new DtError('invalid', 'It has entries: remove or undo them first');
   Tx.run('loan_cancel', user, function (tx) {
-    if (b.status === 'approved' && b.ledger_id) { var l = Store.get('mdm.ledger', b.ledger_id); if (l && /^Loan( given)?: /.test(l.name)) tx.update('mdm.ledger', l.id, { status: 'stopped' }); else if (l) tx.update('mdm.ledger', l.id, { allow_manual_posting: true }); }
+    if (b.status === 'approved' && b.ledger_id) { var l = Store.get('mdm.ledger', b.ledger_id); if (l && /^Loan( given)?: /i.test(l.name)) tx.update('mdm.ledger', l.id, { status: 'stopped' }); else if (l) tx.update('mdm.ledger', l.id, { allow_manual_posting: true }); }
     tx.update('fin.borrowing', b.id, { status: 'cancelled' }, p.version); tx.log('fin.borrowing', b.id, 'cancel', why);
   });
   return apiBorList_({ side: dtBorGiven_(b) ? 'given' : 'taken' }, user);

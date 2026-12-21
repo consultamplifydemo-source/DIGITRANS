@@ -44,6 +44,7 @@ node tests/sim/partscrawl.js drop6.js desk --no-ui
 node tests/sim/ui22.js
 node tests/sim/captions.js
 node tests/sim/caps.js
+node tests/sim/allcaps.js
 node tests/sim/flow.js
 node tests/sim/drop3.js
 node tests/sim/drop4.js
@@ -200,6 +201,7 @@ node tests/sim/drop1979b.js
 node tests/sim/ui1979b.js
 node tests/sim/uicaps.js
 node tests/sim/uicaps2.js
+node tests/sim/uiallcaps.js
 node tests/sim/uifind.js
 node tests/sim/drop1993.js
 node tests/sim/capscrawl.js drop51.js

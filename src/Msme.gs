@@ -83,7 +83,7 @@ function apiMsmeForm1_(p, user) {
 function apiMsmeBook_(p, user) {
   var rep = apiMsmeReport_(p, user), L = function (k) { return Ledger.setting(user, k); };
   var payable = L('ledger.msme_interest_payable'), booked = 0;
-  Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.kind === 'journal' && v.status !== 'cancelled' && /^MSME interest/.test(v.narration || ''); }).forEach(function (v) {
+  Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.kind === 'journal' && v.status !== 'cancelled' && /^MSME interest/i.test(v.narration || ''); }).forEach(function (v) {
     Store.find('fin.voucher_line', function (l) { return l.voucher_id === v.id && !l.deleted_at && l.ledger_id === payable; }).forEach(function (l) { booked += dtNum_(l.credit) - dtNum_(l.debit); });
   });
   var add = Ledger.r2(rep.totalInterest - booked);

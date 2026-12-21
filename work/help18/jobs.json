@@ -186,5 +186,9 @@
   "rnd": {
     "topic": "rnd",
     "says": "remind|reminder"
+  },
+  "all_capitals": {
+    "topic": "screens",
+    "says": "in capitals"
   }
 }

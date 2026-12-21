@@ -218,7 +218,7 @@ function apiDesignationSave_(p, user) {
       if (typeof dtNote_ === 'function') dtNote_((typeof dtCapFirst_ === 'function' ? dtCapFirst_(title) : title) + ': a switched-off designation of this name was there, so it was switched on instead of making a second one.');
     }
     else out.id = tx.insert('mdm.designation', row).id;
-    if (p.id && row.title !== (Store.get('mdm.designation', p.id) || {}).title) tx.log('mdm.designation', p.id, 'update', 'Renamed: every holder now shows ' + title);
+    if (p.id && !dtSameText_(row.title, (Store.get('mdm.designation', p.id) || {}).title, user.companyId)) tx.log('mdm.designation', p.id, 'update', 'Renamed: every holder now shows ' + title);
   });
   return apiDesignations_({}, user);
 }

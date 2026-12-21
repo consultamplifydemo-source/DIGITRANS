@@ -247,7 +247,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 3. Vendors: a payables control ledger and its setting; export setting
   var ledgers = tab('mdm', 'ledger').rows;
   if (ledgers.length && !ledgers.some(function (l) { return l.ledger_type === 'payable_control'; })) {
-    var grp = tab('mdm', 'ledger_group').rows.filter(function (g) { return g.name === 'Current liabilities'; })[0];
+    var grp = tab('mdm', 'ledger_group').rows.filter(function (g) { return dtLow_(g.name) === 'current liabilities'; })[0];
     var vl = { code: '2300', name: 'Vendors (control)', ledger_group_id: grp ? grp.id : '', ledger_type: 'payable_control', cost_centre_required: false, allow_manual_posting: false };
     add('mdm', 'ledger', [vl]);
     ledgers.push(vl);
@@ -359,7 +359,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 12. Drop 5, request to pay: ledgers, settings, number series and the two approval-by-amount rules
   if (company) {
-    var groups = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { groups[g.name] = g.id; });
+    var groups = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { groups[g.name] = g.id; });
     var ledNow = {}; tab('mdm', 'ledger').rows.forEach(function (l) { ledNow[l.code] = l; });
     var wantLed = [
       ['1400', 'Input CGST', 'Current assets', 'tax'], ['1410', 'Input SGST', 'Current assets', 'tax'], ['1420', 'Input IGST', 'Current assets', 'tax'], ['1430', 'Input cess', 'Current assets', 'tax'],
@@ -427,7 +427,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 15. Drop 5.3: TDS payable and purchase-returns ledgers, TDS codes, settings, debit-note, freight and job-work numbers
   if (company) {
-    var g15 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g15[g.name] = g.id; });
+    var g15 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g15[g.name] = g.id; });
     var led15 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led15[l.code] = l; });
     var newLed15 = [['2150', 'TDS payable', g15['Duties and taxes'] ? 'Duties and taxes' : 'Current liabilities', 'tax'], ['5210', 'Purchase returns and claims', 'Direct expenses', 'general']]
       .filter(function (l) { return !led15[l[0]]; }).map(function (l) { return { code: l[0], name: l[1], ledger_group_id: g15[l[2]] || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
@@ -452,7 +452,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 16. Drop 6: sales returns, GST on advances, bank charges and charges recovered; settings; credit-note numbers
   if (company) {
-    var g16 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g16[g.name] = g; });
+    var g16 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g16[g.name] = g; });
     if (!g16['Indirect income'] && g16['Income']) { var ng = { name: 'Indirect income', parent_id: g16['Income'].id, nature: 'income', sort_order: 42 }; add('mdm', 'ledger_group', [ng]); g16['Indirect income'] = ng; }
     var led16 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led16[l.code] = l; });
     var newLed16 = [['4110', 'Sales returns and allowances', 'Sales accounts', 'general'], ['1440', 'GST paid on advances', 'Current assets', 'tax'], ['5930', 'Bank charges', 'Indirect expenses', 'general'], ['4900', 'Charges recovered from customers', 'Indirect income', 'general']]
@@ -480,7 +480,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 18. Drop 7: fixed assets group; ledgers for reverse-charge GST, stock written off, consumables, repairs, freight inward and capital goods;
   //     settings for returned goods, refunds, approval reminders, the grouped home screen and freight; purchase classes; refund and freight numbers
   if (company) {
-    var g18 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g18[g.name] = g; });
+    var g18 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g18[g.name] = g; });
     if (!g18['Fixed assets'] && g18['Assets']) { var fa = { name: 'Fixed assets', parent_id: g18['Assets'].id, nature: 'asset', sort_order: 15 }; add('mdm', 'ledger_group', [fa]); g18['Fixed assets'] = fa; }
     var led18 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led18[l.code] = l; });
     var newLed18 = [['1500', 'Capital goods bought (to be capitalised)', 'Fixed assets', 'general'], ['2160', 'GST payable under reverse charge', 'Duties and taxes', 'tax'],
@@ -498,12 +498,12 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     var cats18 = tab('mdm', 'item_category').rows.filter(function (c) { return c.company_id === company.id && !c.deleted_at; }), has18 = {};
     cats18.forEach(function (c) {
       if (c.parent_id) return;
-      var cls = c.purchase_class || (c.name === 'Services' ? 'services' : 'production');
+      var cls = c.purchase_class || (dtLow_(c.name) === 'services' ? 'services' : 'production');
       if (!c.purchase_class) { upd('mdm', 'item_category', c, { purchase_class: cls, status: c.status || 'active' }); log.push('Item category ' + c.name + ': purchase class ' + cls); }
       has18[cls] = true;
     });
     add('mdm', 'item_category', [['Consumables and stationery', 'consumables', '5310'], ['Spares, tools and maintenance', 'maintenance', '5320'], ['Capital goods', 'capital', '1500'], ['Services', 'services', ''], ['General goods', 'production', '']]
-      .filter(function (c) { return !has18[c[1]] && !cats18.some(function (x) { return x.name === c[0]; }); })
+      .filter(function (c) { return !has18[c[1]] && !cats18.some(function (x) { return dtLow_(x.name) === dtLow_(c[0]); }); })
       .map(function (c) { return { name: c[0], parent_id: '', purchase_class: c[1], default_ledger_id: c[2] && led18[c[2]] ? led18[c[2]].id : '', itc_blocked: false, status: 'active' }; }));
     var fy18 = tab('mdm', 'fiscal_year').rows.filter(function (y) { return y.company_id === company.id && y.status === 'open'; }).sort(function (a, c) { return new Date(c.start_date) - new Date(a.start_date); })[0];
     if (fy18) {
@@ -645,7 +645,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 26. Drop 8.3: payroll. Payroll ledgers, the salary components, the statutory rates in force (each dated, so a change by
   //     notification is a new row), the payroll settings, and the overtime and pay-day fields of the two work rules.
   if (company) {
-    var g26 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g26[g.name] = g; });
+    var g26 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g26[g.name] = g; });
     var led26 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led26[l.code] = l; });
     var grp26 = function (n, alt) { return (g26[n] || g26[alt] || {}).id || ''; };
     var newLed26 = DROP83_LEDGERS_.filter(function (l) { return !led26[l[0]]; })
@@ -697,7 +697,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 28. Drop 8.5: exit and statutory. Ledgers for gratuity, bonus, separation pay and notice recovered; the settings of the settlement,
   //     gratuity and bonus; reasons for leaving; relieving and experience letter templates.
   if (company) {
-    var g28 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g28[g.name] = g; });
+    var g28 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g28[g.name] = g; });
     var led28 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led28[l.code] = l; });
     var newLed28 = DROP85_LEDGERS_.filter(function (l) { return !led28[l[0]]; })
       .map(function (l) { return { code: l[0], name: l[1], ledger_group_id: (g28[l[2]] || g28[l[4]] || {}).id || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
@@ -720,7 +720,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       add('mdm', 'number_series', [['stock_transfer', 'TRF/{FY}/####'], ['inventory_adjustment', 'ADJ/{FY}/####']].filter(function (n) { return !ns29[n[0]]; })
         .map(function (n) { return { document_type: n[0], fiscal_year_id: fy29.id, pattern: n[1], next_number: 1 }; }));
     }
-    var g29 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { g29[g.name] = g; });
+    var g29 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { g29[g.name] = g; });
     var led29 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { led29[l.code] = l; });
     if (!led29['4930']) { var nl29 = { code: '4930', name: 'Stock found and gains', ledger_group_id: (g29['Indirect income'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [nl29]); led29['4930'] = nl29; }
     var tt29 = {}; tab('mdm', 'transaction_type').rows.forEach(function (t) { tt29[t.code] = true; });
@@ -787,7 +787,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 36. Drop 8.6.2: transfers between group companies. Ledgers for amounts due from and to group companies and for gratuity taken over,
   //     their settings and the transfer letter. Only the first company here: setupAll's top-up gives them to the other companies.
   if (company) {
-    var g36 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g36[g.name] = g; });
+    var g36 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g36[g.name] = g; });
     var led36 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led36[l.code] = l; });
     var newLed36 = DROP862_LEDGERS_.filter(function (l) { return !led36[l[0]]; })
       .map(function (l) { return { code: l[0], name: l[1], ledger_group_id: (g36[l[2]] || {}).id || '', ledger_type: l[3], cost_centre_required: false, allow_manual_posting: false }; });
@@ -815,7 +815,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   if (Object.keys(re38).length) log.push('TDS codes moved to section 393 of the Income-tax Act 2025: ' + Object.keys(re38).length);
   // 39. Drop 7.3: freight and charges on goods still waiting for inspection are held in 1480 until the goods are decided.
   if (company) {
-    var g39 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g39[g.name] = g; });
+    var g39 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g39[g.name] = g; });
     var led39 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led39[l.code] = l; });
     if (!led39['1480']) { var n39 = { code: '1480', name: 'Freight on goods awaiting inspection', ledger_group_id: (g39['Current assets'] || {}).id || '', ledger_type: 'general', cost_centre_required: false, allow_manual_posting: false }; add('mdm', 'ledger', [n39]); led39['1480'] = n39; }
     var set39 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set39[x.key] = true; });
@@ -841,7 +841,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
       add('mdm', 'authority_rule', [['L3', 50000], ['L2', 200000]].map(function (x) { return { company_id: company.id, transaction_type_id: tt40.id, authority_level: x[0], limit_value: x[1], valid_from: fy40 ? fy40.start_date : new Date(), approved_by: dt40 ? dt40.id : '' }; }));
     }
     if (!set40['accounts.seeded_101']) {
-      tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.sch3_line && DROP101_GROUP_LINE_[g.name]) upd('mdm', 'ledger_group', g, { sch3_line: DROP101_GROUP_LINE_[g.name] }); });
+      tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.sch3_line && dtGroupLine101_(g.name)) upd('mdm', 'ledger_group', g, { sch3_line: dtGroupLine101_(g.name) }); });
       tab('mdm', 'ledger').rows.forEach(function (l) {
         if (l.company_id !== company.id) return;
         var ch = {}, line = dtSch3ForLedger_(l);
@@ -855,7 +855,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 41. Drop 10.2.1: employees' expense claims. Expense claims payable (2470) and four expense ledgers claims are posted to, the
   //     ECL number series and the claim settings.
   if (company) {
-    var g41 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g41[g.name] = g; });
+    var g41 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g41[g.name] = g; });
     var led41 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led41[l.code] = l; });
     DROP1021_LEDGERS_.forEach(function (x) {
       if (led41[x[0]]) return;
@@ -871,7 +871,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   // 42. Drop 10.4: bank reconciliation. Interest ledgers, the post-dated cheque series and the matching settings.
   if (company) {
-    var g42 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g42[g.name] = g; });
+    var g42 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g42[g.name] = g; });
     var led42 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led42[l.code] = l; });
     var set42 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set42[x.key] = true; });
     DROP104_LEDGERS_.forEach(function (x) {
@@ -886,7 +886,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   // 43. Drop 10.5: GST returns. The GST cash ledger, interest and late fees, and the settings.
   if (company) {
-    var g43 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g43[g.name] = g; });
+    var g43 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g43[g.name] = g; });
     var led43 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led43[l.code] = l; });
     var set43 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set43[x.key] = true; });
     DROP105_LEDGERS_.forEach(function (x) {
@@ -898,7 +898,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   // 44. Drop 10.6: TDS and TCS. Ledgers, settings, and the TCS code for scrap (off until Accounts switches TCS on and confirms the rate).
   if (company) {
-    var g44 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g44[g.name] = g; });
+    var g44 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g44[g.name] = g; });
     var led44 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led44[l.code] = l; });
     var set44 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set44[x.key] = true; });
     DROP106_LEDGERS_.forEach(function (x) {
@@ -913,7 +913,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // 45. Drop 10.7: fixed assets (module X2), every company: the number series, ledgers (found by their setting, else a free code),
   //     income-tax blocks and asset classes (once, marker fa.seeded). Capital goods (1500) go to the capital-work-in-progress line.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var g45 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g45[g.name] = g; });
+    var g45 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g45[g.name] = g; });
     var led45 = {}, set45 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led45[String(l.code)] = l; });
     tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set45[x.key] = x; });
     var free45 = function (code) { var n = Number(code); while (led45[String(n)]) n++; return String(n); };
@@ -943,7 +943,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
   // 46. Drop 10.8: month and year end, every company: prepaid, accrued, provision for stock, retained earnings and stock written down.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var g46 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g46[g.name] = g; });
+    var g46 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g46[g.name] = g; });
     var led46 = {}, set46 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led46[String(l.code)] = l; });
     tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set46[x.key] = x; });
     DROP108_LEDGERS_.forEach(function (x) {
@@ -965,7 +965,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
   // 49. Drop 11.2: loans taken, every company: the group, ledgers, number series and settings; TDS on interest (once, for the group).
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var g49 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g49[g.name] = g; });
+    var g49 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g49[g.name] = g; });
     var led49 = {}, set49 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led49[String(l.code)] = l; });
     tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set49[x.key] = x; });
     if (!g49['Loans and borrowings'] && g49['Liabilities']) { var ng49 = { company_id: company.id, name: 'Loans and borrowings', parent_id: g49['Liabilities'].id, nature: 'liability', sort_order: 23, sch3_line: 'lt_borrowings' }; add('mdm', 'ledger_group', [ng49]); g49['Loans and borrowings'] = ng49; }
@@ -985,7 +985,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   }
   // 50. Drop 11.3: investments and loans given, every company: groups, ledgers (no vouchers on the investment ledgers), series, setting.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var g50 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g50[g.name] = g; });
+    var g50 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g50[g.name] = g; });
     var led50 = {}, set50 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led50[String(l.code)] = l; });
     tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set50[x.key] = x; });
     [['Investments', 15, 'nc_investments'], ['Loans given', 16, 'lt_loans_advances']].forEach(function (x) { if (!g50[x[0]] && g50.Assets) { var n = { company_id: company.id, name: x[0], parent_id: g50.Assets.id, nature: 'asset', sort_order: x[1], sch3_line: x[2] }; add('mdm', 'ledger_group', [n]); g50[x[0]] = n; } });
@@ -1001,7 +1001,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
   // 51. Drop 11.4: foreign currency, every company: exchange ledgers and the time to bring export money in.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var g51 = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g51[g.name] = g; });
+    var g51 = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g51[g.name] = g; });
     var led51 = {}, set51 = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led51[String(l.code)] = l; });
     tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set51[x.key] = x; });
     DROP114_LEDGERS_.forEach(function (x) {
@@ -1030,7 +1030,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
   // 55. Drops 14 to 16, every company: settings, number series and ledgers of DROP14_ that are not there yet.
   tab('mdm', 'company').rows.filter(function (c) { return !c.deleted_at; }).forEach(function (company) {
-    var set55 = {}, led55 = {}, g55 = {}; tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set55[x.key] = x; });
+    var set55 = {}, led55 = {}, g55 = dtByNameMap_(); tab('cfg', 'settings').rows.forEach(function (x) { if (x.company_id === company.id) set55[x.key] = x; });
     tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id) g55[g.name] = g; }); tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led55[String(l.code)] = l; });
     DROP14_.settings.forEach(function (x) { if (!set55[x[0]]) add('cfg', 'settings', [{ company_id: company.id, key: x[0], value: x[1], module: x[2], locked_by_digitrans: false }]); });
     DROP14_.ledgers.forEach(function (x) {   // [code, name, group, type, Schedule III line, setting, module]
@@ -1187,6 +1187,7 @@ var RENAMED_CAPTIONS_ = [
 /** Drops 14 to 16 (step 55). settings [key, value, module]; series [document type, pattern]; ledgers [code, name, group, type, Schedule III line, setting, module, 'no' = no vouchers]. */
 var DROP14_ = {
   settings: [
+    ['text.capitals', 'first', 'CORE'],   // 21 Dec 2026: first letter, or all capitals (Caps.gs)
     ['parties.expired_docs', 'warn', 'CORE'],   // Drop 17.2
     ['product.code', 'full', 'CORE'], ['product.parts_off', 'none', 'CORE'],   // Drop 22 (hidden: switched by DigiTrans on the Modules page; none = no part off)
     ['parties.expiry_remind_days', '30', 'CORE'],
@@ -1336,6 +1337,7 @@ var DROP1021_SETTINGS_ = [['claim.route', 'line_accounts'], ['claim.km_rate', '5
 /** Drop 10.1 number series: [document type, pattern]. */
 var DROP101_SERIES_ = [['journal_voucher', 'MJ/{FY}/####'], ['contra_voucher', 'CT/{FY}/####'], ['payment_voucher', 'BP/{FY}/####'], ['receipt_voucher', 'BR/{FY}/####'], ['expense_bill', 'EB/{FY}/####'], ['opening_balance', 'OB/{FY}/####']];
 /** Drop 10.1: the Schedule III line of each seeded ledger group. */
+function dtGroupLine101_(name) { return DROP101_GROUP_LINE_[Object.keys(DROP101_GROUP_LINE_).filter(function (k) { return dtLow_(k) === dtLow_(name); })[0]]; }
 var DROP101_GROUP_LINE_ = { 'Current assets': 'other_current_assets', 'Sundry debtors': 'trade_receivables', 'Cash and bank': 'cash_bank', 'Stock in hand': 'inventories',
   'Fixed assets': 'ppe', 'Current liabilities': 'other_current_liabilities', 'Duties and taxes': 'other_current_liabilities', 'Capital and opening balances': 'other_equity',
   'Sales accounts': 'revenue_operations', 'Indirect income': 'other_income', 'Direct expenses': 'materials_consumed', 'Indirect expenses': 'other_expenses' };

@@ -164,7 +164,7 @@ function apiFxReval_(p, user) {
     var k = x.side + '|' + x.currency_code, g = by[k] = by[k] || { side: x.side, cur: x.currency_code, fx: 0, inr: 0 }; g.fx = Ledger.r2(g.fx + f); g.inr = Ledger.r2(g.inr + i);
   });
   Object.keys(by).sort().forEach(function (k) { var g = by[k], r = dtFxRate_(user, g.cur, on); if (!r) { missing[g.cur] = true; return; } g.rate = r; g.now = Ledger.r2(g.fx * r); g.diff = Ledger.r2((g.now - g.inr) * (g.side === 'receivable' ? 1 : -1)); gain = Ledger.r2(gain + g.diff); rows.push(g); });
-  var mark = 'Exchange difference not yet realised, as on ' + dtFmt_(on), done = Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && v.narration === mark && v.status !== 'cancelled'; })[0];
+  var mark = 'Exchange difference not yet realised, as on ' + dtFmt_(on), done = Store.find('fin.voucher', function (v) { return v.company_id === user.companyId && dtNameIs_(v.narration, mark) && v.status !== 'cancelled'; })[0];
   return { asOn: dtYmd_(on), rows: rows, missing: Object.keys(missing), gain: gain, mark: mark, done: done ? { id: done.id, no: done.voucher_no, status: done.status } : null, can: user.can('fin.voucher.create') };
 }
 function apiFxRevalSave_(p, user) {

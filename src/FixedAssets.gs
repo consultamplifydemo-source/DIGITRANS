@@ -251,7 +251,7 @@ function apiFaMove_(p, user) {
   if (ch.branch_id !== a.branch_id && b1.company_id !== user.companyId) throw new DtError('invalid', 'invalid', [{ field: 'branchId', message: 'Pick the branch' }]);
   if (b0.gstin && b1.gstin && b0.gstin !== b1.gstin) throw new DtError('invalid', 'invalid', [{ field: 'branchId', message: 'That branch has another GSTIN: the move is a supply and needs a bill' }]);
   var e = ch.custodian_employee_id ? Store.get('mdm.employee', ch.custodian_employee_id) : null; if (ch.custodian_employee_id && (!e || e.company_id !== user.companyId)) throw new DtError('invalid', 'invalid', [{ field: 'custodianId', message: 'Pick the person' }]);
-  Object.keys(ch).forEach(function (k) { if (String(a[k] || '') !== String(ch[k] || '')) { was[k] = a[k] || ''; now[k] = ch[k] || ''; } });
+  Object.keys(ch).forEach(function (k) { if (!(k === 'place' ? dtSameText_(a[k], ch[k], user.companyId) : String(a[k] || '') === String(ch[k] || ''))) { was[k] = a[k] || ''; now[k] = ch[k] || ''; } });
   if (!Object.keys(now).length) throw new DtError('invalid', 'Nothing to change');
   Tx.run('asset_move', user, function (tx) {
     tx.update('mdm.asset', a.id, ch, p.version);

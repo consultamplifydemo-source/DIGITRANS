@@ -25,6 +25,6 @@ function dtIndStores_(user) { return Store.find('mdm.location', function (l) { r
 /** A place for goods held at a party's premises (customer site), made once per party. */
 function dtIndSiteLoc_(tx, user, party, kind) {
   var t = kind || 'customer_site', name = 'At ' + party.name;
-  var loc = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && l.location_type === t && l.name === name; })[0];
+  var loc = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && l.location_type === t && dtNameIs_(l.name, name); })[0];
   return loc || tx.insert('mdm.location', { name: name, location_type: t, holds_stock: true, allow_negative: false });
 }
