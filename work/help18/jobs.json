@@ -182,5 +182,9 @@
   "book_escalate": {
     "topic": "appointments",
     "says": "moves up|moved up"
+  },
+  "all_capitals": {
+    "topic": "screens",
+    "says": "in capitals"
   }
 }

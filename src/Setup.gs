@@ -420,6 +420,7 @@ function jobNightlyFor_(user, sfx, started) {
 function jobHourly() { try { return jobHourlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
 function jobHourlyRun_() {
   if (!Jobs.sysUser()) return;
+  if (typeof dtCapsAllJob_ === 'function') Jobs.run('all_capitals', function () { return dtCapsAllJob_(Jobs.sysUser()); });   // 21 Dec 2026: old records of a company on all capitals
   Jobs.eachCompany(function (user, sfx) {
     if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });
     if (typeof dtTicketHourly_ === 'function') Jobs.run('tickets' + sfx, function () { return dtTicketHourly_(user); });   // Drop 15.1

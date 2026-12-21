@@ -180,6 +180,7 @@ var SETTING_SPEC = {
   'sla.to': { group: 'sales', kind: 'text', label: 'Tickets: work ends at' },
   'ticket.close_days': { group: 'sales', kind: 'int', min: 0, max: 90, label: 'Tickets: close a solved one after (days), 0 = never by itself' },
   'commission.who': { group: 'sales', kind: 'choice', choices: ['maker', 'salesperson'], label: 'Commission: a sale belongs to who made the order, or to the salesperson of the customer' },
+  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], label: 'Typed text is saved with: first = a capital first letter, all = ALL CAPITALS. With all, the records already here are put in capitals within a few hours; changing back does not undo them' },   // 21 Dec 2026
   'pdf.footer': { group: 'documents', kind: 'text', label: 'A line at the foot of every PDF document; none = no line' },
   'pdf.show_bank': { group: 'documents', kind: 'choice', choices: ['yes', 'no'], label: 'Print the bank for receipts on orders, proforma and tax invoices' },
   'pdf.invoice_copies': { group: 'documents', kind: 'choice', choices: ['original', 'three'], label: 'Tax invoice PDF: original only, or original, duplicate and triplicate' },
@@ -429,6 +430,7 @@ function apiSettingSave_(p, user) {
   if (!r || SETTING_HIDDEN_.test(r.key) || dtSettingHidden_(user.partsOff, r.key, (SETTING_SPEC[r.key] || { group: String(r.key).split('.')[0] }).group)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
+  if (typeof dtCapsSetting_ === 'function') v = dtCapsSetting_(r.key, v, dtCapsMode_(user.companyId));   // 21 Dec 2026: wording in capitals
   if (r.key === 'purchase.default_track') {
     var allowed = String(Config.setting(user.companyId, 'purchase.allowed_tracks', 'direct')).split(',');
     if (allowed.indexOf(v) < 0) throw new DtError('invalid', 'invalid', [{ field: r.key, message: 'That track is not in use: add it to the tracks in use first' }]);

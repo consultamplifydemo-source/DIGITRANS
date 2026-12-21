@@ -16,7 +16,7 @@ var RETURN_ACTIONS = {
 /** The quarantine, rework or seconds store of the user's branch, made the first time it is needed. */
 function dtSpecialLoc_(tx, user, kind) {
   var spec = { quarantine: ['quarantine', 'Quarantine'], rework: ['wip', 'Rework'], seconds: ['store', 'Seconds'] }[kind];
-  var loc = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && l.location_type === spec[0] && l.name === spec[1] && (!user.branchId || !l.branch_id || l.branch_id === user.branchId); })[0];
+  var loc = Store.find('mdm.location', function (l) { return l.company_id === user.companyId && l.location_type === spec[0] && dtNameIs_(l.name, spec[1]) && (!user.branchId || !l.branch_id || l.branch_id === user.branchId); })[0];
   if (loc) return loc;
   tx._specialLoc = tx._specialLoc || {};
   if (tx._specialLoc[kind]) return tx._specialLoc[kind];
@@ -34,7 +34,7 @@ function apiDisposePending_(p, user) {
   var waiting = Store.find('sales.return_disposition', function (d) { return d.company_id === user.companyId && d.status === 'awaiting_approval'; });
   return { canDecide: user.can('sales.credit_note.dispose'), canApprove: user.can('wf.approval_request.approve'),
     actions: dtChoices_('sales.return_disposition', 'action'),
-    stores: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock) && ['store', 'showroom'].indexOf(l.location_type) >= 0 && l.name !== 'Seconds'; }).map(function (l) { return { id: l.id, name: l.name }; }),
+    stores: Store.find('mdm.location', function (l) { return l.company_id === user.companyId && dtBool_(l.holds_stock) && ['store', 'showroom'].indexOf(l.location_type) >= 0 && !dtNameIs_(l.name, 'Seconds'); }).map(function (l) { return { id: l.id, name: l.name }; }),
     vendors: Store.find('mdm.vendor', function (v) { return v.company_id === user.companyId && v.status === 'active'; }).map(function (v) { return { id: v.party_id, name: dtParty_(v.party_id).name }; }),
     lines: lines.map(function (l) {
       var c = Store.get('sales.credit_note', l.credit_note_id) || {}, it = items[l.item_id] || {};

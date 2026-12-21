@@ -170,7 +170,7 @@ function apiStatFileSave_(p, user) {
   if (!on || on === 'bad') errs.push({ field: 'filedOn', message: 'Pick the date' });
   if (!String(p.reference || '').trim()) errs.push({ field: 'reference', message: 'The acknowledgement or reference number' });
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
-  if (Store.find('hr.statutory_filing', function (f) { return !f.deleted_at && String(f.period) === p.period && f.kind === p.kind && f.reference === String(p.reference).trim(); }).length) throw new DtError('invalid', 'Already recorded');
+  if (Store.find('hr.statutory_filing', function (f) { return !f.deleted_at && String(f.period) === p.period && f.kind === p.kind && dtNameIs_(f.reference, String(p.reference).trim()); }).length) throw new DtError('invalid', 'Already recorded');
   Tx.run('statutory_filing', user, function (tx) {
     var f = tx.insert('hr.statutory_filing', { period: p.period, kind: p.kind, filed_on: on, reference: String(p.reference).trim(), amount: p.amount === '' || p.amount === undefined ? '' : dtR2_(Number(p.amount)), note: String(p.note || '').trim(), filed_by: user.id });
     tx.log('hr.statutory_filing', f.id, 'insert', String(p.kind).replace(/_/g, ' ') + ' of ' + dtPeriodName_(p.period) + ' filed: ' + p.reference);

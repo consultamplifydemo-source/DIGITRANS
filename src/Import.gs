@@ -597,7 +597,7 @@ function dtImportPrepare_(kind, r, user, ctx) {
     if (!(orc >= 0) || orc >= oq) errs.push({ field: 'received', message: 'Already received: 0 or more, less than ordered (an order received in full is not open)' });
     if (!(orate > 0)) errs.push({ field: 'rate', message: 'Rate before GST: more than 0' });
     if (!(odis >= 0 && odis < 100)) errs.push({ field: 'discount_pct', message: 'Discount %: 0 to under 100' });
-    if (on && Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && o.status !== 'cancelled' && o.quotes_note === 'Opened from the old books: ' + on; }).length) errs.push({ field: 'order', message: 'Order ' + on + ' is opened already' });
+    if (on && Store.find('purchase.purchase_order', function (o) { return o.company_id === user.companyId && o.status !== 'cancelled' && dtNameIs_(o.quotes_note, 'Opened from the old books: ' + on); }).length) errs.push({ field: 'order', message: 'Order ' + on + ' is opened already' });
     if (og && dtCell_(r.vendor) && ov && og.vendor !== opt0.id) errs.push({ field: 'vendor', message: 'Vendor: differs from row ' + og.firstRow + ' of order ' + on });
     if (!og) og = ctx.groups['po:' + on.toLowerCase()] = { name: on, firstRow: ctx.rowNo, vendor: opt0 ? opt0.id : '', date: odate, expected: oexp && oexp !== 'bad' ? oexp : '', lines: [],
       save: function () { return dtOpenPoSave_(user, og); } };
