@@ -30,4 +30,10 @@ for (const [who, u] of [['HR', hr], ['DigiTrans', dt]]) {
   check(who + ': a real change is logged without the switched-off gender', after.first_name === 'Mohana' && !('gender' in after));
   ok(api('employees.save', { id: e.id, version: Store.get('mdm.employee', e.id).version, first: 'Mohan', type: 'permanent', joined: '2026-04-01', phone: '9847011111' }, u), 'back ' + who);
 }
+// 21 Dec 2026: a computed column is filled in by the system, module on or off, as Rules.check has it. Left out, the nightly run forgot
+// which batches it had warned about (purchase.stock_lot.expiry_warned_on, module EXP) and sent the same notice every night.
+// The same holds for an employee's exit_date (computed, module C7).
+Tx.run('leave', Object.assign({}, Jobs.sysUser(), { modules: { CORE: true, C7: false } }), tx => tx.update('mdm.employee', e.id, { exit_date: '2026-12-31', gender: 'female' }));
+const left = Store.get('mdm.employee', e.id);
+check('HR off: a computed column the system fills in is still written, a typed one is not', !!left.exit_date && left.gender === 'male', [left.exit_date, left.gender]);
 done();

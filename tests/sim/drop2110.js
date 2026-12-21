@@ -15,7 +15,7 @@ const uikit = require('./uikit.js');
   const deco = svc('Decoration', '998596'), cater = svc('Catering', '996334'), eventSvc = svc('Event management', '998596');
   const vendor = (name, gstin, phone) => { const v = ok(api('parties.save', party({ name, gstin, phone, customer: false, vendor: true }), pexec), name).party; ok(api('parties.verify', { id: v.id, version: Store.get('mdm.party', v.id).version }, tok.acc), 'verify'); return v; };
   const bloom = vendor('Bloom Decor', '32AAACB2110F1Z1', '9847211001'), spice = vendor('Spice Caterers', '32AAACS2110F1Z1', '9847211002');
-  let e = ok(api('evt.save', { partyId: s.cust.partyId, title: 'Wedding reception', on: '2026-12-20', venue: 'Bolgatty Palace', guests: 300, checklist: ['Hall booked', 'Menu agreed', 'Decor theme'] }, tok.exec), 'e');
+  let e = ok(api('evt.save', { partyId: s.cust.partyId, title: 'Wedding reception', on: new Date(Date.now() + 19800000 + 10 * 864e5).toISOString().slice(0, 10), venue: 'Bolgatty Palace', guests: 300, checklist: ['Hall booked', 'Menu agreed', 'Decor theme'] }, tok.exec), 'e');
   check('the event with a number and three checks', /^EVT\//.test(e.no) && e.checklist.length === 3 && e.status === 'planned');
   check('it cannot be done before its day', !api('evt.save', { id: e.id, version: Store.get('ops.event', e.id).version, partyId: s.cust.partyId, title: e.title, on: e.on, status: 'done' }, tok.exec).ok);
   ok(api('evt.cost', { eventId: e.id, vendorPartyId: bloom.id, itemId: deco.id, qty: 1, rate: 40000 }, tok.exec), 'c1');
