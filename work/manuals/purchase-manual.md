@@ -1,6 +1,6 @@
 # DigiTrans Purchase System — User Manual
 
-Dec 8, 2026 · @Amplify Consulting
+Dec 22, 2026 · @Amplify Consulting
 
 This manual shows staff how to buy, receive and pay in DigiTrans, step by step, with the button names exactly as the screens show them.
 
@@ -18,19 +18,20 @@ This manual is for everyone who buys, receives, checks or pays for goods and ser
 
 **Finding your way on the screens**
 
-- **Home** shows only the tiles for the work you may do. Banners at the top (Waiting for you, Stock alerts, Notices) take you straight to what needs you.
+- **Home** shows a tile for each department you work in, and nothing else. Tap one to see its dashboard and its tasks. Banners at the top (Waiting for you, Stock alerts, Notices) take you straight to what needs you.
 - The arrow at the top left goes one screen back. The house icon goes to Home from any screen.
 - The question mark in every header opens **Help** at the topic for that screen. Help has the same steps as this manual, a search box, **How do I…** questions and flowcharts with your part marked.
-- A save button stays grey until you change something on the form, and goes grey again after a save. This stops the same thing being saved twice.
-- Messages stay on screen until you tap them away. Red means it was refused, amber is a warning.
+- A save button stays grey until you change something on the form, and goes grey again after a save. Any button that sends something stays grey until DigiTrans answers, so a double tap never makes two entries.
+- Messages stay on screen until you tap them away, and always show on top of pop-ups and Help. Red means it was refused, amber is a warning.
 - When something is refused, the box at fault turns red. Fix it and save again.
-- Text you type is saved with a capital first letter.
+- Text you type is saved with a capital first letter, or all in capitals if your company chose that (14.1).
+- The clock button at the top of a record opens its **History**: who did what, and when.
 
 **Two people for every important step**
 
 DigiTrans keeps money and stock safe by never letting one person do everything:
 
-- nobody approves their own request or order;
+- nobody approves their own request or order, or their own request to cancel an order;
 - the person who raised a purchase order does not receive its goods (a small firm can allow it, Chapter 14);
 - the receiver does not inspect the same goods;
 - the buyer does not enter the vendor's bill;
@@ -64,12 +65,50 @@ If you would rather type a password, tap **Use password instead**. Five wrong tr
 
 ### Home and the side menu
 
-- **Home** has one tile for each piece of work you may do, and nothing else. Tap a tile to open it.
+- **Home** has one tile for each department you work in: My work, Purchase, Stores, Quality, Accounts, Masters and others. A department that holds a single task opens that task straight away.
 - Banners at the top of Home (Waiting for you, Stock alerts, Notices) take you straight to what needs you today.
-- On a computer the same tiles are in the side menu on the left, grouped by department: My work, Purchase, Stores, Quality, Accounts, Masters. On a phone, tap the menu button.
-- The bell **Notices** lists what the app has told you: an order approved, a bill on hold, goods waiting for you. Tap a notice to open the record it is about.
+- On a computer the departments and their tasks are in the side menu on the left. Tap a department's name to open its page, or a task to open it. On a phone the departments are on Home.
+- **Notices** lists what the app has told you: an order approved, a bill on hold, goods waiting for you. Tap a notice to open the record it is about.
 - The arrow at the top left goes back one screen; the house goes to Home; the door signs you out.
-- You can arrange Home as the company set it, grouped by department, or as all icons (the buttons under your name).
+- Everyone sees departments. There is no longer a choice to show all the tiles in one list.
+
+### Department pages and their dashboards
+
+Tap **Purchase**, **Stores**, **Accounts** or another department on Home. Its page shows a dashboard first and the department's tasks below it.
+
+- **The dashboard** at the top: cards with a figure, a short list or a chart. They come from the same screens you already use, so the two always agree.
+- **Work in Purchase** (or Stores, and so on) below: the department's tasks.
+
+1. Tap a card's name to open the screen behind it, already filtered. For example, **Late purchase orders** opens Purchase orders at **Late**.
+2. Tap **Arrange** to hide a card or move it up or down, then **Save**. This is for you alone. **Back to my defaults** brings back the cards your role starts with.
+
+The cards for purchase work:
+
+| Department | Cards |
+| --- | --- |
+| Purchase | Requests to act on, Purchase orders waiting for approval, Late purchase orders, Supplier bills on hold, Spend this month by vendor, Vendors on watch, Purchases of the last 12 months |
+| Stores | Stock value, Items running short, Batches expiring and expired, Batches on hold, Expected at the gate today, Requests waiting to be given, Stock in and out over 30 days |
+| Accounts | Among others: To pay vendors this week, Supplier bills on hold, Cash and bank, Tax returns and deposits due |
+
+- You see a card only if you may open the screen behind it and your company uses that part.
+- A **padlock** means the System administrator or the General Manager set the card for you. You can still move it. You were told by a notice, with the reason kept in the edit log.
+- **Could not be worked out** on one card does not affect the others. Open its screen to see why, or look again later.
+
+### Finding, refreshing and shared computers
+
+- **Find** boxes, and the item box on requests and orders, answer as you type. Type any words in any order. Dots, commas and hyphens do not matter, and one wrong, missing or swapped letter in a longer word is forgiven: *stell* finds steel. A wrong digit in a number is not forgiven.
+- In the item box, the items you picked last come first. Use ↓ and ↑ to move, Enter to pick, Esc to close, or the scan button to read a barcode.
+- **Refreshing the page** opens the same screen and the same record again. A form you had not saved starts empty.
+- A list such as Parties or Items may show at once and then change a little: it shows the copy kept from your last visit while it asks DigiTrans for the latest. Amounts due and stock always come fresh.
+- **On a shared computer or phone, always sign out.** Signing out clears the copies kept there.
+
+### History: who changed this record, and when
+
+1. Open the record: a request, order, bill, note, party or item.
+2. Tap the clock button in the header.
+3. **History** lists each thing done to it and to its lines, newest first, with who did it and when. For example: *Priya Menon raised it*, *Mohan Das approved it*.
+
+Anyone who can open the record can see its history. Figures kept hidden, such as sealed quotes, stay hidden. A record with a long past may end with **Earlier history is in the edit log**.
 
 ### Help on every screen
 
@@ -252,6 +291,8 @@ Quotes are always compared by **landed cost**: the price after discount plus fre
 5. When quotes are in, tap **Compare and choose** (3.3).
 6. Tap **Award** on the vendor you choose. A quote that is not the lowest landed cost needs a reason. Then make a purchase order now, or a rate contract with the vendor.
 
+**While quotes are sealed**, **Award** stays grey until the day after **Quotes due by**, and no order can be made from one of the quotes before then. If it cannot wait, someone at level L1 or L2 (the owner, the GM) can award it early.
+
 | RFQ status | Meaning |
 | --- | --- |
 | Draft | Being prepared |
@@ -315,7 +356,7 @@ A purchase order is made by Purchase, approved by amount, sent to the vendor and
    - **Last from this vendor**: the rate on the last approved order to this vendor, with its date and number;
    - the item master rate.
 5. Pick the unit if the item is bought in bags or boxes: the screen shows the stock quantity (*= 150 KGS*).
-6. Enter the freight terms (included, extra on the bill, we pay the transporter, the vendor pays) and the expected freight. A service line has a basis: lump sum, per day or per unit.
+6. Pick the freight terms: included, extra on the bill, we pay the transporter, or the vendor pays. **Expected freight** is asked only for *extra on the bill* and *we pay the transporter*. A service line has a basis: lump sum, per day or per unit.
 7. Above ₹50,000 add the quotes needed (3). Choosing a quote that is not the lowest needs a reason; **Quotes compared** on the order shows the chosen and the lowest side by side for the approver.
 8. Tap **Send for approval**.
 
@@ -323,7 +364,7 @@ A purchase order is made by Purchase, approved by amount, sent to the vendor and
 
 ### 4.2 Approval
 
-The order goes to people of the right level in Approvals, never to the person who raised it. Starting limits:
+Sending an order puts it in Approvals for people of the right level, never for the person sending it, even when the amount is one they could approve for others. The one exception is a level named in Settings › Purchase › **Purchase orders: levels approved as they send** (L1, the owner, to start with; *none* means nobody). Their order is approved as they send it, and the edit log says *No approver needed*. Starting limits:
 
 | Order value | Approved by |
 | --- | --- |
@@ -339,7 +380,7 @@ The order goes to people of the right level in Approvals, never to the person wh
 1. Print the order, or use the PDF button to e-mail it. An approved order carries a **QR** in its corner: the gate scans it when the goods arrive.
 2. Tap **Mark as sent** and say how it was sent.
 3. When the vendor confirms, tap **Vendor acknowledged** (a vendor with a portal link does this itself).
-4. Each time you speak to the vendor, tap **Log a follow-up** and note what they said.
+4. Each time you speak to the vendor, tap **Log a follow-up** and note what they said. A small box then asks for the day to follow up again: pick it, or leave it empty.
 
 | Order status | Meaning |
 | --- | --- |
@@ -353,10 +394,23 @@ The order goes to people of the right level in Approvals, never to the person wh
 
 ### 4.4 Change, close or repeat an order
 
-- **Amend.** A lower quantity or a later date applies at once. A higher value or a new rate is approved by someone above you, and the order is sent again.
+- **Amend.** A lower quantity or a later date applies at once. A higher value or a new rate is approved by someone above you (unless your level is approved as it sends, 4.2), and the order is sent again.
 - **Close short.** Stops waiting for the rest. Shows only on an approved order with something still to come, to the Purchase head.
-- **Cancel.** Stops an order with nothing received.
+- **Cancel** or **Ask to cancel.** Stops an order with nothing received; see below.
 - **Order again.** On a sent order, makes a new draft to the same vendor with the same items, quantities and rates. Check and send it.
+
+**Cancelling an order**
+
+| The order | What you do | What happens |
+| --- | --- | --- |
+| A draft never sent | **Cancel** | Its maker cancels it at once |
+| Sent for approval, approved, or sent back to draft | **Ask to cancel**, and say why | It goes to **Approvals** for someone one level above you, never you |
+| Goods already received | **Close short** (Purchase head) | It cannot be cancelled |
+
+- While it waits, the order stays as it is and shows **Cancel asked**.
+- **Approved:** the order is cancelled, its requests can be ordered again, and any approval still waiting on it is withdrawn.
+- **Turned down:** the order carries on and shows **Cancel turned down** with the reason. You are told.
+- Someone at a level approved as they send (the owner, to start with) cancels at once, with a reason.
 
 ### 4.5 Late orders
 
@@ -374,6 +428,7 @@ A date the vendor promised through the portal shows as **Promised** beside the l
 - **Ordering in another currency.** Pick the currency and give **Rupees for one**. Shown only when your company buys in other currencies.
 - **Ordering job work.** The line is the processed item you get back (Chapter 10).
 - **It is over the budget.** Tap **Go ahead** with a reason, or **Ask for it to be allowed** (owner or GM decides).
+- **I approve orders this big, but mine went to someone else.** Nobody approves their own order (4.2).
 
 ## Chapter 5. Vendors
 
@@ -568,6 +623,8 @@ The rule is simple:
 - A photo or document is asked for where the point needs one (not for a rejected point).
 
 The screen grades each point as you go and warns *A mandatory check is rejected: the whole quantity will be rejected*.
+
+**Who writes checklists:** the Purchase head, the Purchase Executive and the owner.
 
 To write a checklist: **Checklists** › **New**, choose what it applies to and when, then add each point (what is checked, how, the answer kind, mandatory or optional, evidence; for a number the minimum, maximum and **Good from** / **Good up to**). To change one in use, save it as a new version from a date. **Retire** stops one no longer needed.
 
@@ -841,7 +898,7 @@ Cash to one party is limited to ₹10,000 a day (Income-tax section 40A(3)). If 
 3. After the bank has paid, tap **Confirm paid** on each bill and enter the date, how it was paid and the bank's reference.
 
 - A bill is **held** while a sample from that delivery is at the lab (if your company set it).
-- **The bank wants its own layout?** Set it once on **Chart of accounts** › Bank and cash accounts › the account › **Bank file layout**, from the bank's sample file: columns in order, headings, separator, date format, fixed text. NEFT or RTGS can be a column (RTGS from ₹2,00,000).
+- **The bank wants its own layout?** Set it once on **Bank and cash accounts** (11.6) › the account › **Bank file layout**, from the bank's sample file: columns in order, headings, separator, date format, fixed text. NEFT or RTGS can be a column (RTGS from ₹2,00,000).
 
 ### 11.4 Money back from vendors
 
@@ -870,12 +927,24 @@ Not for cash, foreign currency, or a payment part of which already came back as 
 
 Bills of MSME vendors are marked and listed first everywhere: on Pay vendors, the payment queue, overdue supplier bills, reminders and the ageing statement (which shows MSME bills older than 45 days). Pay them within 45 days: the law expects it, and a late payment cannot be claimed as an expense for the year.
 
+### 11.6 Your own bank and cash accounts
+
+Before the first payment, enter the bank accounts your company pays from.
+
+**Who:** the Accounts Manager and the Accountant (anyone allowed to keep bank accounts).
+
+1. Tap **Bank and cash accounts** at the top of **Pay vendors** or **Payment queue**. It is there even if your company does not use the Chart of accounts.
+2. Tap **Add a bank account**. Enter the bank, branch, account number (typed twice), IFSC and UPI ID.
+3. For an overdraft or cash credit account, enter the sanctioned limit. You are warned (or stopped, as your company set it) when a payment goes beyond it.
+4. Tick **Printed on bills** for the account customers pay into.
+5. Save. Open an account again to change it, or to set its **Bank file layout** (11.3).
+
 ## Chapter 12. Registers and reports
 
 Registers are ready-made lists for checking, filing and audit. You see only the registers your work allows.
 
 1. Tap **Registers** and choose one.
-2. Set **From** and **To** and, where offered, the vendor, department or status. Tap **Find**.
+2. Set the filters and tap **Find**. Each register shows only the filters it uses: most have **From** and **To**, and many have vendor, department or status.
 3. **Print** it, or tap **Download** and choose **Excel** (numbers and dates ready to add up), **PDF** (on the letterhead, with the filters and totals; up to 2,000 rows) or **CSV**. Money columns are totalled.
 
 Appendix D lists every register, the stock reports included.
@@ -917,6 +986,7 @@ Appendix D lists every register, the stock reports included.
 **Other places to look**
 
 - **Purchase orders › Late** and **Supplier bills › Overdue** (Chapters 4 and 9).
+- The **dashboard** on each department's page (see Getting around the app).
 - **Vendor scores** (Chapter 5).
 - **Statements and ageing** › To pay: what you owe each vendor by age, MSME bills over 45 days marked.
 - **Stores dashboard** and the stock registers 13.01–13.10 for stock value, ageing, slow-moving and near-expiry goods.
@@ -933,8 +1003,11 @@ This table shows who may do each step with the roles as DigiTrans sets them up. 
 | Give from store | Storekeeper, Purchase head | — |
 | Acknowledge, defer, turn down a request | Purchase Executive, Purchase head | — |
 | Make quotes, RFQs, purchase orders | Purchase Executive, Purchase head | — |
+| Award an RFQ before the reply-by date (sealed quotes) | Level L1 or L2: owner, GM | — |
 | See sealed quotes early (when sealing is off) | Purchase head, GM, owner | — |
 | Approve a purchase order | By amount under Approval limits (level 3, level 2, owner) | The person who raised it |
+| Ask to cancel a sent order | Purchase Executive, Purchase head | — |
+| Agree to cancel a sent order | Someone one level above the person asking | The person who asked |
 | Close an order short | Purchase head | — |
 | Write a rate contract | Purchase Executive, Purchase head | — |
 | Activate a rate contract | Purchase head, GM, owner | The person who wrote it |
@@ -944,7 +1017,7 @@ This table shows who may do each step with the roles as DigiTrans sets them up. 
 | Review and approve a vendor (two levels) | Purchase head, GM, owner | — |
 | Activate, suspend, blacklist a vendor | GM, owner | The reviewer (for activating) |
 | Make portal links | Purchase Executive, Purchase head | — |
-| Write checklists | Purchase Executive, Purchase head | — |
+| Write checklists | Purchase Executive, Purchase head, owner | — |
 | Log arrivals at the gate | Storekeeper, Purchase head | — |
 | Release or turn away a held arrival | Purchase head, GM, owner | — |
 | Receive goods | Storekeeper, Purchase head | The person who raised the order (unless allowed) |
@@ -962,8 +1035,10 @@ This table shows who may do each step with the roles as DigiTrans sets them up. 
 | Freight and charges (landed cost) | Purchase Executive, Purchase head, Accounts | — |
 | Job work challans | Storekeeper, Purchase Executive, Purchase head | — |
 | Pay vendors, confirm the queue, bank file | Accounts Manager, Accountant | — |
+| Keep the company's bank and cash accounts | Accounts Manager, Accountant | — |
 | Take in bills from the vendor portal | Accounts Manager, Accountant | — |
 | Change settings and approval limits | Owner (and the System administrator) | — |
+| Set another person's dashboard cards | System administrator; GM for people at levels 3 and 4 | Themselves |
 | Vendor reviews after a low score | Purchase head, GM | — |
 | Raise a spot or emergency buy | Every employee | — |
 | Approve a spot buy, confirm an emergency | Someone senior to the buyer: their line manager or a higher level | The buyer, the person who entered it |
@@ -988,11 +1063,46 @@ The settings that matter most for purchase:
 - **Vendor approval**: simple (Accounts verifies) or two levels.
 - **Order only items linked to the vendor**.
 - **Spot purchase** and **Emergency purchase: most it may cost** (₹5,000 and ₹50,000), **Accounts pays the shop directly above** (₹10,000), how many one person may raise in the period (2 in 30 days), hours to enter an emergency bill (24) and days to review it (7) (Chapter 17).
+- **Purchase orders: levels approved as they send** (L1 to start with): everyone else's orders and cancellations go to someone senior (4.2, 4.4).
+- **Typed text is saved with**: a capital first letter, or all capitals (14.1).
 - **Bill rate tolerance** (0.5 % or ₹1 a unit), which decides whether a bill matches.
 - **Log every delivery at the gate**, **Who fills the receiving checklist**, **Random lab sampling**.
 - **Vendor payments**: paid in DigiTrans, or a queue Accounts confirm.
 
 Appendix C lists every setting that changes purchase, with its starting value and its choices.
+
+### 14.1 Text in all capitals
+
+DigiTrans normally saves what you type with a capital first letter: *ravi kumar* becomes *Ravi kumar*. A company can choose to keep everything in capitals instead: *RAVI KUMAR*.
+
+**Who:** the owner or the System administrator. It is one choice for the whole company; it cannot be set for one person.
+
+**Turn it on**
+
+1. Open **Settings** and type *typed text* in the search box.
+2. Under **General**, find **Typed text is saved with**. The list has two choices:
+   - **Capital first letter**: the usual way;
+   - **ALL CAPITALS**: every letter a capital.
+3. Pick **ALL CAPITALS**. Leave **From** empty to start now, or pick a later day.
+4. Tap **Save** beside it.
+5. Refresh the page. Others see it the next time they open or refresh DigiTrans.
+
+**What happens next**
+
+- Text shows in capitals as you type, and is saved that way.
+- Records already in DigiTrans are put in capitals by themselves, a part every hour, within a few hours. Nobody has to edit them.
+- **It cannot be undone for records already changed.** Going back to **Capital first letter** changes only what is typed afterwards.
+
+| In capitals | Kept as typed |
+| --- | --- |
+| Names of parties, items, places and people | E-mail addresses and web links |
+| Addresses, descriptions, reasons and notes | Sign-in names, PINs and passwords |
+| Item codes, vendor bill numbers, batch and vehicle numbers, payment references | Bar codes and UPI IDs |
+| The footer and terms printed on PDFs | The wording of letter and message templates |
+| | Hindi and Malayalam, which have no capitals |
+| | Past entries in the edit log |
+
+Find works the same: type in small letters or capitals.
 
 ## Chapter 15. How do I…
 
@@ -1037,6 +1147,11 @@ Appendix C lists every setting that changes purchase, with its starting value an
 | print a purchase register? | **Registers**, pick it, set dates, **Find**, **Print** | 12 |
 | add a kind of business that is not in the list? | Party form › **Add a kind of business**, or **Parties** › **Kinds of business** | 5.1 |
 | enter a vendor with GST numbers in several states? | One party per GST number; they may share the PAN | 5.1 |
+| cancel an order already sent? | Open it, **Ask to cancel**, say why; someone senior decides | 4.4 |
+| see who changed an order or a bill? | Open it and tap the clock button: **History** | Getting around |
+| change the cards on my dashboard? | Open the department, **Arrange**, then **Save** | Getting around |
+| add our own bank account? | **Pay vendors** › **Bank and cash accounts** › **Add a bank account** | 11.6 |
+| have everything typed saved in capitals? | **Settings** › **Typed text is saved with** › **ALL CAPITALS** | 14.1 |
 | say which machine a quick repair was for? | Spot or emergency form › **Which asset needs the repair** | 17.2 |
 | buy something small as the owner or a senior manager? | **New spot purchase** › **Save it**: no approver needed | 17.12 |
 | filter items or stock by raw material, spares and so on? | **Items** or **Stock** › the **Item type** list | Appendix A |
@@ -1049,6 +1164,11 @@ Appendix C lists every setting that changes purchase, with its starting value an
 | My request says it is a duplicate | It was asked for in the last 7 days or is already on order. Send anyway only if you need more |
 | A new vendor shares a PAN with one already there | If both have their own GST numbers it is another registration of the same business: it is saved, with a note naming the other parties (5.1) |
 | The spot form has no Approver box | You are at a level that needs no approver: **Save it** (17.12) |
+| **Cancel** is missing on a sent order | Tap **Ask to cancel**: someone senior decides. With goods received, close it short instead (4.4) |
+| My order went for approval though I approve such amounts | Nobody approves their own order (4.2) |
+| **Award** is grey | Quotes are sealed until the day after the reply-by date. The owner or the GM can award earlier (3.2) |
+| A tile I used to see on Home is gone | It is inside its department now: open the department and look under **Work in** |
+| Everything I type turns to capitals | Your company chose all capitals (14.1). E-mails, sign-in names and bar codes stay as typed |
 | My request is over the budget | **Go ahead** with a reason, or **Ask for it to be allowed**; the owner or GM decides |
 | My request was deferred or turned down | Read the notice: it gives the date or the reason |
 | The order says GST not yet checked by Accounts | Ask Accounts to check the item's tax on **Verify** (**Tax checked**) |
@@ -1275,6 +1395,8 @@ DigiTrans is one product, sold in parts. Your company has one of these, and the 
 - The full store (places and put-away, batches, stock counts, pick lists, deliveries, reorder levels and storage conditions on the item) belongs to the **Stores** part, switched on when the company wants an inventory system.
 - A part can also be switched on or off alone (the product then shows as **Custom**). Parts are: Purchase desk, Receiving and quality, Supplier bills and payments, Stores, Stock on hand, Sales, Accounts, People, Work, Operations.
 - A part that is off hides its tiles, screens, registers, settings and the fields only it uses. Your books, the edit log and approvals carry on underneath. Nothing is deleted: when the part comes back, so do its records, as they were.
+- Boxes that belong to a module your company does not use are hidden. For example, gender, PAN and emergency contact are not shown on **Employees** when the HR module is off.
+- **R&D lab** is a module of its own (product trials, test results and shelf-life checks). It shows only where DigiTrans has switched it on, to R&D staff, the owner and the GM, and is not part of this manual.
 - Only DigiTrans changes the product or a part, after the company's workflow is studied, as with modules. Your System administrator sees it on **Modules** › the Product card, without buttons.
 
 ### 18.2 Add stock
@@ -1293,7 +1415,7 @@ Damaged, lost or expired goods are taken out on **Stock adjustments**, which is 
 - **Registers** have a **Download** menu: **Excel** (amounts and quantities as numbers, dates as dates, ready to add up), **PDF** (on the company letterhead with the filters and totals; up to 2,000 rows, totals over all of them) and **CSV**. Both follow the dates and filters you last chose with **Find**.
 - **Parties**, **Items**, **Stock**, the **Edit log** and other long lists have **Download** too: the rows shown go into a file Excel opens, in Hindi and Malayalam as well. Downloading changes nothing.
 - **Purchase orders, RFQ letters, return notes, debit notes, payment advice and job work challans** have a **PDF** button beside **Print**. **Send** e-mails the PDF to the vendor's people who deal with that kind of document (up to 5 addresses), or mark it sent by WhatsApp, by hand or printed. A copy is kept in Drive and the document shows when and how it was sent.
-- The **Find** box at the top of a list answers as you type: any words in any order, part of a phone number with or without spaces.
+- The **Find** box at the top of a list answers as you type: any words in any order, part of a phone number with or without spaces, and a small typing mistake is forgiven.
 
 ### 18.4 Who you see as System
 
@@ -1351,11 +1473,12 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 
 | What if… | What to do or know |
 |---|---|
-| What comes here? | Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions. |
+| What comes here? | Discounts above a limit, prices below the floor, credit releases, requests and purchase orders above an amount, order amendments, requests to cancel a sent purchase order, emergency purchases recorded afterwards, stock count corrections, scrap, document waivers for parties, and new positions. |
 | The document was changed after I was asked | The change cancels the request, and a new one is raised for the changed document. |
 | I was away | A request that waits too long sends reminders and then moves to the next level. |
 | Approving several at once | When more than one request waits, each has a tick box: tick the ones you are happy with and tap Approve the ticked. They are approved one after another, each with the same checks as its own Approve button and with any comment you typed under it. If one cannot be approved, the rest stop and the reason is shown. Rejecting and sending back are still done one at a time. |
 | Which request has waited longest | Requests waiting for you come the oldest first, each marked with how long it has waited (Since today, Waiting 1 day, Waiting 3 days). Overdue in red means its reminder time has passed: it may go up to the next person soon, so decide it first. |
+| A request to cancel a purchase order | A Cancel a purchase order card comes from someone who sent an order and now wants it cancelled; the reason is shown. Approve cancels the order: its requests are freed and any approval still waiting on it is withdrawn. Turn down, with a comment, leaves the order as it was and tells the asker. There is no Send back on these cards. |
 
 ### Spot or emergency buy
 
@@ -1368,7 +1491,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 **Steps**
 
 1. **Which one.** Tap Spot or emergency buy. New spot purchase: a senior approves it before you buy. New emergency purchase: something needed now; you buy it and the senior you name is told at once and confirms it later. Each has a most it may cost, set by the company.
-2. **Ask.** Pick the approver (your line manager comes first; at L1 or L2 there is none: No approver needed), what it is for and why, and for a repair Which asset needs the repair (from the register, Scan the asset tag, or Not in the register: say which). For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency); with no approver needed, Save it.
+2. **Ask.** Pick the approver (your line manager comes first; at L1 or L2 there is none: No approver needed), what it is for and why, and for a repair which asset needs it. For each thing pick the item, or Not in the list: say what it is, with the unit; then the quantity and the rate you expect. Add a line for more. Tap Ask for approval (spot) or Tell the approver (emergency).
 3. **The bill.** Once a spot purchase is approved, or at once for an emergency, open it and fill The bill: their bill number and date, the shop, its phone and GST number, the rate before GST of each line, the GST on the bill and the bill total. Tap Photograph the bill, then Save the bill. An emergency's bill is due within the hours the company set (24 to start with).
 4. **The store records it.** The store opens Quick purchases to record and, for each thing, says how it went: issued to a person (it comes back), an employee asset in their name, or used up, with who holds it and any serial numbers. Tap Record in the store. Nothing goes into stock. Someone other than the buyer records it.
 5. **Accounts.** Accounts open Quick purchase bills, check the bill and tap Record the bill. Paid by the buyer: it is owed to them until Repay by bank or Repay with salary (added to the next payroll as Purchases repaid, outside the pay). Above an amount the company pays the shop directly from the account picked.
@@ -1381,6 +1504,8 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The item is kept in the store | If an emergency asks for an item the store keeps, say why it was not taken from the store (not where it was needed, the store could not be reached) and add a note. |
 | Entering for someone else | For an emergency you may enter it for another person who bought it (Bought by): they are the buyer and are repaid; you are shown as Entered by. |
 | Equipment kept for years | On a spot purchase of something not in the list, tick It is equipment kept for years (an asset) when it will be used for years: ticking it refuses the spot purchase, since an asset is bought on a purchase order (ask Purchase), or as an emergency if it cannot wait. On an emergency the store may record such a thing as an employee asset in someone's name. With more than one line, Remove the line takes one out. |
+| The asset that needs the repair | When it is for a Repair, say which asset needs it. With fixed assets in use, pick it from the list (tag and name) or tap the scan button and scan its tag; for something not in the register (a rented machine, the office roof) pick Not in the register: say which and type it. Without fixed assets, type it, e.g. Press 3 motor or the lorry number. The approver and the reviewer see the other repairs of the same asset in the last 90 days, and the page of the asset lists its repairs. |
+| If you are the owner or a senior manager | People at level L1 or L2 (the owner, the managing director, the General Manager) need no approver: the form has no Approver box and Save it approves the purchase as it is saved. A spot purchase may be bought at once; an emergency is confirmed already. Everything after stays the same: the bill and its photo, the store, Accounts and repaying. The Purchase head (else Accounts) reviews each such emergency after the bill, as a check on the books; a late bill is marked late but blocks nobody. The levels are set in Settings › purchase (Spot and emergency purchases: levels that need no approver). |
 | The shop has a GST number | When you type the shop's GST number you are asked whether the bill is a tax invoice: only a tax invoice gives input GST. For a thing not in the list pick its GST rate (0 % and the rates in force); an item from the list takes its own GST rate. |
 | Who pays the shop | Paid by: I paid (repay me), or The company pays the shop. Above the amount shown the company always pays the shop. A turned-down emergency the company still pays needs Accounts to give the reason. |
 | Turn down or Confirm | The approver sees it under To approve and in Approvals. A spot purchase: Approve or Turn down, with a comment. An emergency: Confirm or Turn down; it was already bought, so a turned-down emergency is still recorded, and Accounts decide whether it is repaid. The approver has no Send back; a wrong bill is sent back by the store or Accounts (below). |
@@ -1393,8 +1518,6 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | Do not repay | A turned-down emergency the buyer paid for: Accounts may tap Do not repay and give the reason. Nothing is owed to the buyer any more, the entry is taken back from the expense and the input GST, and the buyer is told. Goods issued to a person are then not taken back into stock, and an employee asset it made costs the company nothing. Once reviewed it is closed. |
 | The bill is wrong | The store (before recording it) or Accounts (before recording the bill, even after the store has) may tap Send back to correct the bill and say what is wrong. It goes back to the buyer, who opens it, finds the bill filled in as before, corrects it and saves it again; the time of the first bill still counts for lateness. If the store had recorded it, that entry is undone and the store records it again. Nobody sends back their own purchase. |
 | Which tabs you see | Mine for your own; To approve when you are named approver; Reviews for me when an emergency waits for your review; Quick purchases to record for the store; Quick purchase bills for Accounts; All quick purchases and Shops to register for Purchase, the owner and the General Manager. |
-| No Approver box | At a level named in Settings (L1, L2 to start with) you need no approver: Save it, and a spot purchase is approved, an emergency confirmed, at once. The Purchase head (else Accounts) reviews each emergency; a late bill blocks nobody. |
-| Which asset needs the repair | Asked only for a repair, and required there. Pick an asset in use from the register (or Scan the asset tag), or Not in the register: say which and write it. The approver and reviewer see the asset's other repairs in the last 90 days. |
 | "New spot purchase" is missing | You are blocked: an emergency bill of yours was late and waits for its review. The page says which one. |
 | The register | Register 10.29 Quick purchases lists every one with its status, dated by the bill date, else the day it was entered. |
 | Settings that change this | Under Settings › purchase: Spot purchase: most it may cost; Emergency purchase: most it may cost; Accounts pays the shop directly above; how many one person may raise in the period, and the period; hours to enter the bill; days until it is reviewed; when a shop is flagged to become a vendor and the days counted; what they may be for and what is refused. |
@@ -1438,7 +1561,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 3. **Choose the vendor and track.** Pick an active vendor and the purchase track: direct, rate contract or RFQ. Vendors linked to the items on the order come first (★), and once a vendor is picked its own items come first in the item list.
 4. **Enter rates and dates.** Enter the rate before GST, Expected on and the expected freight. The line shows the GST %, the last rate paid and the item master rate.
 5. **Add quotes if needed.** Above a set value you need a minimum number of quotes. Choosing a quote that is not the lowest needs a note.
-6. **Send for approval.** An order above your limit goes for approval by amount.
+6. **Send for approval.** Sending puts the order in Approvals for someone at the level its amount needs, never you. Only a level named in the settings (usually the owner) is approved as it sends.
 7. **Send it to the vendor.** Print the order, then tap Mark as sent and say how it was sent.
 8. **Follow it up.** Log a follow-up with what the vendor said, and record when the vendor acknowledged.
 
@@ -1472,6 +1595,10 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | What vendors see and send on their page | On their page a vendor also sees their Statement of account (our bills, what we paid them, what we still owe and which bills are unpaid) and, on an order with goods still due, can tell us goods are on the way: the day sent, when they should arrive, the vehicle, the LR number, the transporter and how much of each line. The person who raised the order is told; the gate and the order show it as On the way. |
 | Goods imported: the bill of entry | When imported goods clear customs, open the import order and tap Enter the bill of entry (Accounts): its number, date, the Port code, the Assessable value, the Basic customs duty, the Social welfare surcharge, any other duty, the IGST and cess paid, and whether it was paid From our bank or By the customs broker (who then bills us). The duty is a cost of the goods: it goes onto the goods from the order still held, the rest to consumption. The IGST and cess are input credit of goods imported (GSTR-3B 4(A)(1)), claimed in the bill of entry's month. Receive the goods first. |
 | The vendor told us by phone or e-mail | What a vendor can do on the portal, Purchase can enter for them on the order. Date promised by the vendor records the day they now promise for each line still to come; Vendor says it is dispatched records the day, vehicle, LR number, transporter and quantities sent. Both say how the vendor told us, show as entered by staff, and work like the vendor's own: a later promise tells the order's raiser, and the gate shows the goods as on the way. |
+| Logging a follow-up date | Log a follow-up asks what the vendor said, then opens a small box with a date picker for Follow up again on: pick the day or leave it empty. A typed date that is not a real day is refused. On a request, Defer until works the same way. |
+| The Expected freight box is missing | Expected freight shows only when Freight says Extra on the bill or We pay the transporter. For Included and Vendor pays no freight is expected from you, so the box stays hidden and nothing is kept in it. |
+| Sending an order: who approves it | Nobody approves their own purchase order. When you send an order it goes to Approvals, to someone at the level its amount needs, never to you, even when the amount is within what you could approve for others. Only people at a level on the setting Purchase orders: levels approved as they send (Settings › purchase; usually just the owner) see it approved as they send it, and the edit log says No approver needed. The same holds for an amendment that raises the order. |
+| Cancelling an order already sent | A draft never sent is cancelled at once by its maker with Cancel. Once sent (waiting for approval, approved, or sent back to draft), the button is Ask to cancel: say why, and the request goes to Approvals for someone one level above you, never you. The order stays as it is meanwhile and shows Cancel asked. Approved: the order is cancelled, its requests can be ordered again and any approval still waiting is withdrawn. Turned down: it stays as it was, you are told, and it shows Cancel turned down with why. The owner (a level on the setting) cancels at once with a reason. Goods received still stop a cancel: close it short instead. |
 
 ### Requests for quotation (RFQ)
 
@@ -1498,6 +1625,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | Only some vendors can be invited | When your company orders only items linked to vendors, the list shows only vendors linked to at least one item of the request, those supplying the most first; 2/3 beside a name means it supplies two of the three items. Inviting any other vendor is refused. Link more vendors on Vendors, or on the item under Supplied by. |
 | All items | On Compare and choose with several items, the chips show one item at a time; All items shows the whole comparison again. |
 | Quotes sent through the vendor portal, and sealed quotes | Invited vendors with a portal link reply themselves; their quote is marked From the vendor and can be changed until the reply-by date. Quotes are sealed until that date has passed: the RFQ shows Quotes sealed until with who has quoted, and no figures anywhere (comparison, award, registers, the edit log); the award waits for the date. The one who typed a quote in still sees it. With Settings › purchase › quotes sealed set to no, people allowed to see sealed quotes early (the Purchase head, owner, GM) see them as they come and are told of each. The day after the reply-by date the raiser is told how many quotes are in. |
+| Award is grey before the reply-by date | While quotes are sealed (Settings › purchase › quotes sealed = yes), an RFQ can be awarded before the day after its Quotes due by date only by someone at level L1 or L2 (the owner, the General Manager). Anyone else, even the person who typed every quote in, sees Award greyed with a note and waits for that day; an order cannot be made from one of its quotes before then either. Ask someone at L1 or L2 if it cannot wait. |
 
 ### Rate contracts
 
@@ -1539,7 +1667,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The vendor is on watch | A low monthly score puts a vendor on watch and opens a review. More of their deliveries may be sent to the lab. |
 | The vendor must be stopped | Suspend or blacklist the vendor. No new orders can be placed. |
 | One urgent order from an unknown vendor | Use Spot or emergency buy: the shop is entered with the bill, and a shop used often is put on the list of shops to register. No vendor is made temporary any more; a temporary vendor from before keeps its state until it is made active, suspended or blacklisted. |
-| A button is missing | Adding a vendor's documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your System administrator) if you need it. |
+| A button is missing | Adding a vendor's documents and the items they may supply shows only for people allowed to change vendors. Ask whoever looks after users (your System administrator) if you need it. Active shows only once Accounts has verified the party, and never to the person who reviewed the vendor. |
 | The star beside a vendor | The star and number on the Vendors list is the vendor's latest monthly rating out of 100 (on-time delivery, rejections, short supply, bills matched and lab results, weighted as set under Settings). It is worked out on the 1st for the month before; a vendor with no deliveries yet has none. |
 | Linking items to vendors | The Items card on a vendor says what it may supply; the same links show on each item as Supplied by, where the order of preference can be changed too. When Order only items linked to the vendor is yes (Settings › purchase), purchase orders, quotes and RFQ invitations go only to vendors linked to the items. For many links at once use Import from Excel, Vendor items. Material planning and the day-end count take the shortest lead days from these links. |
 | Settings that change this | Settings › purchase › "Vendor approval: simple (Accounts verifies) or two levels (Purchase head, then GM)": simple makes a vendor usable once Accounts verifies the party; two levels runs the Applied → Under review → Approved → Active steps. |
@@ -1560,14 +1688,12 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 2. **Enter the details.** Trade name (as they are known) and legal name (as on their GST or PAN; printed on documents), legal form, GST registration and number, PAN and their kind of business. A kind not in the list can be added with Add a kind of business under the box.
 3. **Address and contacts.** Choose the country first: it sets the dialling code and address format. Add the party's own phones and emails. Under Contact people, add each person you deal with there: name, designation, what they deal with (sales, purchase, accounts, dispatch) and their mobile and email; star the main one. Documents sent by e-mail go first to the person who deals with them.
 4. **Attach the documents.** GST certificate (or no-GST declaration), PAN card and, for vendors, a cancelled cheque. PDF or photo, up to 5 MB each.
-5. **Save.** Duplicates are checked by GST number, PAN, phone and email. Only the GST number makes a party unique: another registration of the same business (another GST number, same PAN) is saved as its own party, with a note. Then Accounts verifies it.
+5. **Save.** The GST number is checked: a party with the same GST number is a duplicate. Then Accounts verifies it.
 
 | What if… | What to do or know |
 |---|---|
 | The party has no PAN or another document | Tap No document? Ask for a waiver and say why. The CEO, GM or owner decides in Approvals. |
-| A party with the same details exists | Use that one, unless it really is a separate business. The same GST number is always refused. A match by PAN, phone or e-mail with a party that has another GST number, when the new party has a GST number too, is not a duplicate: it is saved, and (except for an individual or a proprietorship) a note names the parties it shares them with. If either party has no GST number, the match is a duplicate as before. |
-| One business with GST registrations in several states | Make one party for each GST number, each with its own address. They may share the PAN, phone and e-mail. Orders, bills and payments then go to the right registration. |
-| The kind of business is not in the list | Tap Add a kind of business under the box (Sales manager, System administrator, or anyone given the right): type the name and pick a group, or leave it blank for Our own. A name already there, however it is spelt in capitals, spaces or punctuation, is refused: pick that one. Parties › Kinds of business lists them all with how many parties have each; there you Rename, Move to another group, Stop using or Use again. The list is shared by all your group companies. |
+| A party with the same details exists | The same GST number means the same party: use that one. A party that shares only its PAN, phone or e-mail with another but has a GST number of its own is saved as a separate party: one business registered in several states (each registration its own vendor, so an order goes to the right one) or a proprietor with several businesses. For a company, LLP, partnership or the like you are warned, so check it is not the same one; a proprietor is not warned. Without a GST number on either party, a shared PAN, phone or e-mail is still a duplicate: use that one, unless it really is a separate business. |
 | Credit limit, payment days, TDS | These are set by Accounts. |
 | Group companies or branches should share one limit | Accounts makes one under Parties › Shared credit limits and adds the customers. Each order is checked against what all of them owe and have on order together, and against the customer’s own limit when it has one. |
 | I can change only the phones and emails | Your access allows saving contacts only. |
@@ -1579,6 +1705,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | WhatsApp and Add a payment term | Tick WhatsApp on a mobile that has it: messages and reminders open WhatsApp on that number. Accounts can add a missing payment term with Add a payment term beside Payment days (any number of days from the bill date or month end). |
 | Settings that change this | Settings › general: "Levels that may let business with a party carry on although a document has expired (people with the right to decide it)" decides who may grant Ask to carry on; "Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account" makes the file chips (number matches, differs, not found). |
 | A file says Not read yet or Could not be read | The app reads a GST certificate, PAN card or cheque by itself after it is saved; if that did not finish, the file shows Not read yet, and a poor scan shows Could not be read. Tap Read the files again under the documents to read them now. A file that still cannot be read is checked by eye: open it with Retrieve. |
+| Their kind of business is not in the list | The kinds of business are a starting list that comes with DigiTrans, not a government one, so add yours. On the party form (or the pop-up that adds a party from an order) tap Add a kind of business under the field, type the name and, if you like, a group (blank puts it under Our own); it is added and picked at once. Parties › Kinds of business lists them all with how many parties have each: add, rename, move to another group, or stop using one (parties that have it keep it). A name already in the list is refused. In an Excel import, a kind not in the list is added by itself when the person importing may add kinds, and the check says which. The System administrator and the Sales manager may add kinds; others through Users › Access. |
 
 ### Verify
 
@@ -1612,7 +1739,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 **Steps**
 
 1. **Start.** Tap Item, then New.
-2. **Basic details.** Name, item code, category, stock unit, HSN/SAC code and, for goods, the **Item type**: raw material, component, packing material, semi-finished, finished goods, repacked goods, kit, goods for resale, consumable, spare part, by-product or scrap. A service is always a service.
+2. **Basic details.** Name, item code, category, stock unit, HSN/SAC code and, for goods, the **Item type** (raw material, component, packing material, finished goods, goods for resale, consumable, spare part and so on). A service is always a service.
 3. **Other units.** Bought or sold in a bag, box or drum? Tap Add a unit, pick it and say how many of the stock unit it holds (1 BAG = 50 KGS). Then choose Buy in and Sell in.
 4. **Storage conditions.** Open Storage conditions to say how the goods are kept: the temperature and humidity range, the kind of place, hazard, odour, allergens and what to keep them away from. Putting them in the wrong place is then checked.
 5. **Details for its category.** If its category has details (such as the FSSAI category or halal), they show under the category. Those marked * must be filled in.
@@ -1627,16 +1754,16 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The item has its own GST rate | Untick Take the GST rate from the HSN code and give its rate. |
 | Ordering in bags, keeping stock in kg | Orders, receipts, bills and deliveries can be in bags; stock, issues and counts stay in kg. The screen shows how many kg each line is. Rates, the MRP and the lowest price on the item are per stock unit. |
 | The bag now holds a different amount | Change the number on the item. Orders already made keep the amount they were made with. |
-| Some boxes are missing or greyed | Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. |
+| Some boxes are missing or greyed | Tax boxes are for Accounts and price boxes for people who set prices; others see them greyed. Stock, quality, lab and expiry boxes show only when your company uses those parts of DigiTrans, and not for services. Save shows only to people who keep the items or check their tax; someone who only keeps the price list changes prices with Change prices. |
 | The item has more than one barcode | Enter the main Barcode, and any more under Other barcodes, separated by commas: a box, a pack, the maker's new code. Scanning any of them finds the item, at the store and at the counter. A barcode can belong to one item only: the save says which item already has it. |
-| Changing many prices at once | On Items, Change prices raises or lowers the selling rate of every active item in a category (or every category) by a percentage, rounded to ₹1, ₹5, ₹10 or to the paisa. See the new prices first: an item whose new rate would fall below its lowest price, or whose rate with GST would pass its MRP, is left as it is and listed with the reason. Then Change these prices. Only people who keep the price list see the button; the change is in the edit log. |
+| Changing many prices at once | On Items, Change prices raises or lowers the selling rate of every active item in a category (or every category) by a percentage, rounded to ₹1, ₹5, ₹10 or to the paisa. See the new prices first: an item whose new rate would fall below its lowest price, or whose rate with GST would pass its MRP, is left as it is and listed with the reason. Then Change these prices. Only people who keep the price list see the button; the change is in the edit log. See the new prices stays grey until a percentage is typed. |
 | It says there is already an item with this name | A new item whose name matches one already in the list (ignoring capitals, spaces and punctuation) is not saved at once: the app shows the item there so you can use it instead. If it really is a different item, say so and it is added. Two items with the same name are hard to tell apart on orders, so give it a clearer name if you can. |
 | Adding an item like one already there | Open the item that is most like the new one and tap Copy as a new item. The form fills with its category, units, HSN code and GST, prices (when you keep prices), stock and quality settings. Give it its own name (and barcode) and save: it is a new item, and the one you copied from is not changed. Accounts checks the tax of the new item as usual. The button shows for people who keep the items. |
 | Which products use this item | With production on, an item that goes into a bill of material shows Used to make: each product, how much of the item it needs for how many made, the waste allowed, and Draft when that bill of material is not approved yet. Tap one to open its bill of material. Check it before you stop buying an item or change it. |
 | Taking the list to Excel | Download for Excel (CSV) saves the items, with their GST, rate and stock you see (with the search and filters you set, every row, not just the first ones on the screen) as a file Excel opens. The headings are in your language. |
 | Supplied by | The vendors linked to the item, first choice first, with their lead days and minimum order. People who look after vendors add a vendor from the list, move one up with the arrow or remove one, then tap Keep these vendors. When none is linked yet it says so. When your company orders only linked items, purchase orders for this item go only to these vendors. |
 | New batch | For an item kept by batch, New batch adds a batch to its opening stock: batch number, made on, expiry and quantity. |
-| Item type | Says what kind of goods the item is, so Items and Stock can be filtered by it (All types, Raw material, Spare part…). A save that does not send the type keeps the one it had. Items imported from Excel with the type blank are goods for resale. Goods made in production are kept apart in the stock ledger whatever their type. |
+| Raw material, goods for resale or finished goods | Pick the Item type on the item: raw material, component, packing, semi-finished, finished goods, goods for resale and more (services have none). Items and Stock have an Item type list to show one kind only, and the Items template in Import from Excel has an Item type column (blank = goods for resale). Goods made in production come into stock as production output, apart from goods received. |
 
 ### GST rates
 
@@ -1775,7 +1902,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The sample fails | A quality claim opens and Purchase and Accounts are told. Payment for that delivery may be held. |
 | The sample is damaged or lost | Cancel it. You may sample the next delivery of the item from this vendor instead. |
 | Why was this delivery picked? | The chance depends on the item, category and vendor: new vendors, vendors on watch, recent failures and high value raise it. |
-| "Skip this sample" is missing | Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head. |
+| "Skip this sample" is missing | Only people allowed to change sampling, such as the quality head, see Skip this sample and Send to the lab. Damaged or lost shows to them and to the lab. Ask your quality head. Dispatch note shows to the store that draws samples and to the lab. |
 | Sample drawn and sent, Received at the lab | The store taps Sample drawn and sent once the sample is sealed and on its way (with the seal number); the lab taps Received at the lab when it arrives, and then enters the results. |
 | A report that is late | On the day a lab report is due, the lab is reminded. A sample at the lab longer than the escalation days set (10 to start with) is told to the role set (the GM to start with), once. |
 | Settings that change the chance of a sample | Settings › sampling: "Chance multiplied for vendors on watch", "Chance multiplied after a lab failure" and, for high value deliveries, "…multiplied by" raise the chance that a delivery is sampled; "Never more than this many deliveries of a vendor's item unsampled" makes the next one sampled once that many have passed. |
@@ -1982,6 +2109,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | What if… | What to do or know |
 |---|---|
 | The bill is for goods we ordered | Use Supplier bills: those are matched to the order and the goods received. |
+| New expense bill is missing | It shows only to people who enter vouchers (Accounts). The owner and the GM post bills that others entered. |
 
 ### Job work
 
@@ -2024,6 +2152,7 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The vendor pays money back | A payment not yet set against bills (an advance) is listed under Money back from vendors. Tap Record a refund and enter the amount, how it came, into which account, its reference and why. Once part of a payment has come back as a refund, that payment cannot be marked returned. |
 | A group company refunds us, or says our payment came back | A refund from a group company waits at the top of Money back from vendors: open it and tap Record the refund (same amount, day, way and reference, into the account you pick), or Turn down with the reason; they are told either way. When a group company says our payment came back, it is marked in red under Payments made: tap Returned unpaid on it. |
 | Paying an advance against the order | If the vendor wants part of the money before delivery, enter Advance allowed before delivery (%) on the order: it is approved with the order. Once approved, the order shows Advance: paid … of … and Pay an advance (for those who pay vendors): the payment is tied to the order and can never be more than the share allowed. When the order's bill is entered, the advance is set against it at once, so only the rest is left to pay; it is not used for the vendor's other bills. |
+| Our own bank account is not set up yet | Tap Bank and cash accounts at the top of Pay vendors or the Payment queue. Add a bank account with its bank, branch, account number (typed twice), IFSC and UPI id; for an overdraft or cash credit account enter the sanctioned limit. Open an account to change it or to set its Bank file layout. The button shows only to people who keep the bank accounts, and it is there even when the Chart of accounts is not. Tick Printed on bills for the account customers pay into. In Bank file layout, Add a column for each column of the bank's sample file, or tap Use the standard layout to go back to the usual one. |
 
 ### Payment queue
 
@@ -2208,6 +2337,35 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 - A quotation e-mailed here counts as sent, and a purchase order as dispatched.
 - Footer, bank details, invoice copies and standard terms are under Settings, Documents.
 
+### Dashboards
+
+**What it is for.** Your department at a glance: cards with the figures and short lists that matter to your work, each opening its own screen. Arrange them as you like.
+
+**Who holds the rights for its main steps.** System administrator, Owner / Managing Director, General Manager, Purchase Executive, Purchase & Stores Manager, Storekeeper, Production Supervisor, Lab Personnel, Accounts Manager, Accountant, Accounts Assistant / Cashier, Sales & Marketing Manager, HR & Admin Manager, Employee. Your company may have given them to other people too.
+
+**Where to find it.** Home tile **Sales dashboard**, **Purchase dashboard**, **Stores dashboard**, **Accounts dashboard**, **HR dashboard**, **Production and operations**, **Management dashboard**.
+
+**Steps**
+
+1. **Open your department.** Tap your department on Home: Sales, Purchase, Stores, Accounts, People & HR, Production and operations, or Management. It opens on its dashboard; there are no separate dashboard tiles. The department's tasks are below the cards, under Work in, for example Work in Sales. Each card shows a figure, a short list or a chart, worked out by the same screens you already use, so the two always agree.
+2. **Tap a card to open its screen.** Tap a card's name (Open the screen): the screen behind it opens, already filtered, for example Late orders opens Orders at Late. On a list card, {n} more opens the rest.
+3. **Arrange.** Tap Arrange. Switch a card off to hide it, and move cards with Move up and Move down. Then tap Save. Your choice is kept for you alone; tap Cancel to leave without saving.
+4. **Back to my defaults.** In Arrange, tap Back to my defaults: your own choices on this dashboard are cleared, and the cards your role starts with come back in their usual order. Cards locked for you stay as they were set.
+
+| What if… | What to do or know |
+|---|---|
+| A card is missing | A card shows only when you may open the screen behind it and its module is on. A department where no card is yours opens on its tasks alone. Ask whoever looks after users (your System administrator) if you need it. |
+| A padlock on a card | The System administrator or the General Manager set this card for you and locked it. They had to say why, the change is in the edit log and you were told by a notice. You cannot show or hide a locked card, but you can still move it. |
+| A card says Could not be worked out | Its screen could not answer just now, or what it needs is not set up yet. The other cards still show. Open the screen to see why, or look again later. Not worked out in time means the dashboard had too much to work out at once: open it again later. |
+| How the starting cards are chosen | Each card starts on for the roles and departments whose work it belongs to, so a new person sees what their job needs. DigiTrans can change which roles a card starts on for in this company, under Modules › Dashboard defaults. |
+| Setting someone else's cards | The System administrator sets a person's cards on Users › Access › Dashboards; the General Manager taps People's dashboards on a dashboard and picks a person below his level. For each card pick From role, Show or Hide, tick Lock to stop them changing it, write why and tap Update. The person is told. Nobody sets their own cards, and the DigiTrans account is not listed. A card a System administrator locked can be changed only by a System administrator. |
+| Open the full Stores dashboard | On the Stores dashboard, Open the full Stores dashboard shows the stock charts and the stock reports (see Stores dashboard and stock reports). It shows to people who may see stock values. |
+| "Open the screen" or "more" is missing | A card whose screen you cannot open shows only its figures. A list card shows {n} more only when there is more than it lists. |
+
+**Tips**
+
+- Your arrangement is kept for each dashboard on its own: hiding a card on the Sales dashboard leaves the Management dashboard as it was.
+
 ### Notices
 
 **What it is for.** Notices tell you about things that need your attention: a request acknowledged, an order to follow up, a party to verify, stock falling low.
@@ -2244,8 +2402,14 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | The same message shows ×2 | A message that comes again while it is still on screen is not shown twice: it moves to the top with how many times it came. Tap it to close it. |
 | Taking a list to Excel | Lists and reports have a Download for Excel (CSV) or Excel button: the rows shown go into a file Excel opens, in Hindi and Malayalam too. Nothing is changed by downloading. |
 | A save that was cut off | If the connection drops in the middle of a save, DigiTrans finishes it by itself from its own record within about a quarter of an hour. When it cannot, it takes back what the save had added and tells the Accounts manager what to enter again, so nothing half-made is used. |
-| Why my text starts with a capital | Names, addresses, notes, reasons and other text you type are saved with the first letter in capital: ravi kumar becomes Ravi kumar; the rest stays as you typed it. Codes, document numbers, GST numbers, e-mails, mobiles and links are kept exactly. A word like pH or iPhone, and Hindi or Malayalam, are left as they are. |
+| Why my text starts with a capital | Names, addresses, notes, reasons and other text you type are saved with the first letter in capital: ravi kumar becomes Ravi kumar; the rest stays as you typed it. Codes, document numbers, GST numbers, e-mails, mobiles and links are kept exactly. A word like pH or iPhone, and Hindi or Malayalam, are left as they are. If your company keeps text in capitals (Settings › General, Typed text is saved with: Everything), everything you type is saved and shown in capitals, RAVI KUMAR, item codes and document numbers too; e-mails, links, bar codes, sign-in names and passwords stay as typed. |
 | Finding something quickly | The Find box at the top of a list answers as you type. The list is loaded once when the screen opens, and each letter narrows it at once: type any words in any order (a name and a city, a bill number, part of a mobile number with or without spaces). The closest matches appear under the box: tap one to fill it in. On a very long list, a name not among those loaded is still found after a moment. A filter chip loads the list again. |
+| A message is covered by a pop-up | Messages always show on top of pop-ups and Help, so a warning or an error is never hidden behind a window. Tap it to close it. |
+| The button goes grey when I tap it | From the moment you tap Save, Send, OK or any button that sends something, it stays grey until DigiTrans answers. A second tap does nothing, so a double tap cannot make two entries. When the answer is a refusal the button comes back, so you can fix what the message says and tap again. |
+| I refreshed the page | Refreshing the browser, with F5 or the refresh button, opens the same screen and the same record again, with its latest figures, instead of sending you to Home. This holds for this browser tab only, while you are signed in. A form you had not saved starts empty again. If the record was archived or is no longer there, you land on Home. Signing out and in again also starts at Home. |
+| Who changed this record, and when | On a record screen (an order, a bill, a note, a request, a party, an item, an employee and the other documents), the clock button in the header opens its History: one line for each thing done to it and to its lines, newest first, with who did it and when. For example: Asha Nair raised it, Ravi Kumar changed a line: Quantity from 10 to 12, Ravi Kumar approved it: within budget. Anyone who can open the record sees its history; values kept hidden (sealed quotes, private details) stay hidden. Changes made by the system show as System. A record with a long past may end with Earlier history is in the edit log: whoever keeps the Edit log can find the rest there. |
+| Find: best matches first, and a typo forgiven | Find boxes and the item box on order, request and other line forms answer as you type. Type any words in any order; dots, commas and hyphens do not matter (abco finds A.B. Co), and one letter wrong, missing or swapped in a longer word is forgiven (stell finds steel). The best matches come first and the part that matched is marked. In the item box, the items you picked last come first; ↓ and ↑ move, Enter picks, Esc closes, and the scan button reads a barcode. Archived records are left out until you tick Include archived; you cannot put an archived item on a new document. |
+| A list shows at once, then changes a little | To save you waiting, a list such as Parties or Items first shows the copy kept on this computer or phone from your last visit, and checks with DigiTrans straight away and again every 5 minutes while you are using it. So you may see the list appear at once and then its figures fill in, or a row change. Amounts due and stock on hand are always taken from DigiTrans, never from the kept copy, and nothing you save is ever built from it. Saving anything clears the kept copies, and so does signing out or changing company. On a shared computer, always sign out. |
 
 **Tips**
 
@@ -2307,10 +2471,11 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | What if… | What to do or know |
 |---|---|
 | Products and parts | The Product card at the top shows which product your company has (Purchase desk, Sales, Accounts or Full system) and the parts it holds; screens of a part that is off are not shown to anyone. Only DigiTrans changes it: tap a product, or switch single parts (then the product shows as Custom), write why, then Update. Your System administrator sees the card without buttons. |
-| What each product shows | Purchase desk: requests, quotes, orders, vendors, receiving at the gate and the store, inspection, return notes, stock on hand, Add stock, Give from store, and their registers. Sales: customers, orders, bills, collection and stock to sell from. Accounts: books, bills, payments and returns, with direct sales bills. Full system: everything your modules allow. A product only hides screens: your books, edit log and approvals carry on underneath, and a hidden part never stops people who still work in a part that is on. |
+| What each product shows | Purchase desk: requests, quotes, orders, vendors and their registers, then goods received at the store (gate, receiving, inspection, return notes) and given out from store against requests, with the stock list. Sales: customers, orders, bills, collection and stock to sell from. Accounts: books, bills, payments and returns, with direct sales bills. Full system: everything your modules allow. A product only hides screens: your books, edit log and approvals carry on underneath, and a hidden part never stops people who still work in a part that is on. |
 | Why you cannot change the parts | Your System administrator sees the Product card as text only. Only the DigiTrans account switches a product or a single part, after your workflow is studied, as with modules. |
 | Records of a part that is switched off | Nothing is deleted. The screens and their records are hidden while the part is off and come back, as they were, when it is switched on again. |
-| Business profile | The Business profile card names what your business is (for example Wholesale trading or a kind of manufacturing) and its group, in your language. A company may also have Other profiles beside the main one, shown as chips: a manufacturer with a trading unit and a shop. Only DigiTrans changes them, always with a reason: pick another profile and Change the profile, Add as another profile, Make it the main profile, or remove one with its cross. Use this profile's modules (or Use these profiles' modules) marks the modules such a business usually has as changes waiting below; DigiTrans checks them and taps Update. A profile itself switches no module. Branches share the company's profiles; each group company keeps its own. Your System administrator sees the card without buttons. |
+| Changing the business profile | The Business profile card names your kind of business (for example Wholesale trading or Process manufacturing). Only DigiTrans changes it: pick the profile, write why, then Change the profile; the change is kept in the edit log. The profile switches no module by itself. Use this profile's modules marks below the modules that profile usually has (to turn on or off); check them and press Update, or Cancel to leave them. |
+| A business of more than one kind | A company may have other profiles beside its main one, for example a manufacturer with a trading unit and a shop. Only DigiTrans adds them: pick the profile, write why, then Add as another profile; Make it the main profile swaps it with the main one, and the cross beside another profile removes it. The profiles of the company (main and others) are listed on the card, and Use these profiles' modules marks the modules any of them usually has. A profile is for the whole company: its branches share it; a group company keeps its own. |
 
 ### Import from Excel
 
@@ -2333,9 +2498,6 @@ This appendix is the app's own Help for every screen used in purchase, as it sta
 | A party outside India | Fill Country (a code such as AE, or the name) and State or region outside India, with the postal code; State and PIN code are needed only in India. Give the mobile with its country code. |
 | Dates, phone numbers and codes in the file | The How to fill sheet gives each column's type: number, whole number, date, yes or no, or text with the most characters it takes. The rows to fill are text cells, so a PIN code, phone or account number keeps its leading zero; type dates as dd-mm-yyyy. A date Excel has turned into a date is read correctly whatever it shows. A value that does not fit its column is reported on its row and nothing of that row is saved. |
 | Purchase orders still open when starting | At go-live, the template Purchase orders still open brings the orders the old books had approved and not yet received in full: one row a line, rows with the same Order number make one order (later rows may leave the vendor and date blank). Already received is what came before go-live: it is in opening stock and its bill in opening dues, so only the rest is due. The orders are opened as approved, dated as in the old books, without asking for approval again; the old number is kept in the order's note. An order already received in full, or opened before, is refused. |
-| A kind of business not in the list | For someone who may add kinds of business, a party row with a kind not in the list is not refused: the check leaves it out and says which kinds will be added; importing adds each once under Our own (the same name in other capitals is the same kind). For others the row is refused. |
-| Several GST registrations of one business | Each GST number is its own row and its own party; rows may share the PAN, phone and e-mail. |
-| Item type in the Items format | Fill Item type with raw material, component, packing material and so on; blank means goods for resale. |
 
 ## Appendix B. What every status means
 
@@ -2581,6 +2743,7 @@ Settings are changed by the System administrator (or anyone given the right) on 
 | Purchase | Emergency purchase: hours to enter the bill after raising it | 24 |  |
 | Purchase | Emergency purchase: most it may cost, with GST (₹) | ₹50,000 |  |
 | Purchase | Order only items linked to the vendor | No | No / Yes |
+| Purchase | Purchase orders: levels approved as they send (and cancelling at once); everyone else goes to Approvals, never to themselves (comma-separated, e.g. L1; none = nobody) | L1 |  |
 | Purchase | Purchase tracks in use | Direct, Contract rate, RFQ | Direct / Contract rate / RFQ |
 | Purchase | Quotes needed (direct and RFQ) | 3 |  |
 | Purchase | Quotes needed above (₹, before GST) | ₹50,000 |  |
@@ -2590,9 +2753,9 @@ Settings are changed by the System administrator (or anyone given the right) on 
 | Purchase | Receipts offered for freight and charges (days back) | 120 |  |
 | Purchase | Spot and emergency purchases one person may raise in the period | 2 |  |
 | Purchase | Spot and emergency purchases: Accounts pays the shop directly above (₹) | ₹10,000 |  |
+| Purchase | Spot and emergency purchases: levels that need no approver (comma-separated, e.g. L1,L2; none = everyone needs one) | L1,L2 |  |
 | Purchase | Spot and emergency purchases: the period for the limit and for the same item (days) | 30 |  |
 | Purchase | Spot and emergency purchases: what is refused, use an expense claim (codes, comma-separated) | Fuel, EV charging |  |
-| Purchase | Spot and emergency purchases: levels that need no approver (comma-separated, e.g. L1,L2; none = everyone needs one) | L1, L2 |  |
 | Purchase | Spot and emergency purchases: what they may be for (codes, comma-separated) | Repair, Gift, Safety, Other |  |
 | Purchase | Spot purchase: most it may cost, with GST (₹) | ₹5,000 |  |
 | Purchase | Track a new order starts with | Direct | Direct / Contract rate / RFQ |
@@ -2718,7 +2881,6 @@ Settings are changed by the System administrator (or anyone given the right) on 
 | General | Copy every spreadsheet to the backup folder each night | Yes | Yes / No |
 | General | Days before a document expires to remind the party and the staff (0 = only on the day) | 30 |  |
 | General | Emails a day at most | 80 |  |
-| General | Home screen: all icons, or grouped by department (each person can change their own) | All icons | All icons / Grouped by department |
 | General | Keep nightly backups for (days) | 14 |  |
 | General | Languages offered (en, hi, ml) | en,hi,ml |  |
 | General | Levels that may let business with a party carry on although a document has expired (people with the right to decide it) | L1, L2 | L1 / L2 / L3 |
@@ -2727,6 +2889,7 @@ Settings are changed by the System administrator (or anyone given the right) on 
 | General | Remind approvers after (hours; 0 = no reminders) | 24 |  |
 | General | Send morning reminders (bills to pay, overdue customers) | Yes | Yes / No |
 | General | Tell the next level up after (hours; 0 = never) | 48 |  |
+| General | Typed text is saved with. With all capitals, the records already here are put in capitals within a few hours; changing back does not undo them | Capital first letter | Capital first letter / ALL CAPITALS |
 | General | When a party's document has expired: block = no new orders, quotations, purchase orders or RFQs with them until it is renewed (business already agreed carries on); warn = a warning only; off = nothing | Warn and ask | Refuse / Warn and ask / Off |
 
 ## Appendix D. Every register
@@ -2766,7 +2929,7 @@ Registers are opened from **Registers**. Each one has filters (dates, vendor, de
 | 11.02 | Cheques returned | Returned cheques with the reason and the demand-notice date |
 | 11.03 | Advances and GST on advances | Advances received, GST paid on them and what is still to be set against bills |
 | 10.28 | Freight paid on arrival | Freight paid to transporters with the goods received: LR, GST under reverse charge, TDS and how it was paid |
-| 10.29 | Quick purchases | Spot and emergency purchases: what for, the asset repaired (column and filter Repaired), who bought it, the shop, the bill, late bills and reviews |
+| 10.29 | Quick purchases | Spot and emergency purchases: what for, the asset repaired, who bought it, the shop, the bill, late bills and reviews |
 | 11.04 | Refund vouchers | Advances and receipts paid back, with the GST taken back (rule 51) |
 | 11.05 | Returned goods decisions | What happened to goods returned by customers: restocked, reworked, sent back to the supplier, sold as seconds or scrapped |
 | 12.01 | Checks done | Every checklist filled: event, document, who, when and the result |
@@ -2902,8 +3065,8 @@ Columns: **Sys adm** System administrator · **Owner** Owner / Managing Director
 | Right | Sys adm | Owner | GM | Purch | St mgr | St kpr | Prod | Lab | Acc mgr | Acct | Cash | Sales mgr | HR mgr | Staff |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | See checklist version records | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| Create checklist version records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
-| Change checklist version records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| Create checklist version records | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| Change checklist version records | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 
 ### Checklist parameter
 
@@ -3024,7 +3187,7 @@ Columns: **Sys adm** System administrator · **Owner** Owner / Managing Director
 
 | Right | Sys adm | Owner | GM | Purch | St mgr | St kpr | Prod | Lab | Acc mgr | Acct | Cash | Sales mgr | HR mgr | Staff |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| See rate contract records | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |  |
+| See rate contract records | ✓ | ✓ |  | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |  |
 | Create rate contract records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | Change rate contract records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | Activate a rate contract (not one you entered) | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |  |  |  |  |  |
@@ -3033,13 +3196,13 @@ Columns: **Sys adm** System administrator · **Owner** Owner / Managing Director
 
 | Right | Sys adm | Owner | GM | Purch | St mgr | St kpr | Prod | Lab | Acc mgr | Acct | Cash | Sales mgr | HR mgr | Staff |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| See rate contract line records | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |  |
+| See rate contract line records | ✓ | ✓ |  | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |  |
 
 ### Request for quotation
 
 | Right | Sys adm | Owner | GM | Purch | St mgr | St kpr | Prod | Lab | Acc mgr | Acct | Cash | Sales mgr | HR mgr | Staff |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| See request for quotation records | ✓ | ✓ |  | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |  |  |
+| See request for quotation records | ✓ | ✓ |  | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |  |
 | Create request for quotation records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | Change request for quotation records | ✓ |  |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | See vendors' quotes before the reply-by date, when quotes are not sealed | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |  |  |  |  |  |
@@ -3410,6 +3573,7 @@ Columns: **Sys adm** System administrator · **Owner** Owner / Managing Director
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | See approval request records | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | Decide approvals assigned to you | ✓ | ✓ | ✓ |  | ✓ |  |  |  | ✓ |  |  | ✓ | ✓ |  |
+| See every approval waiting in the company, not only your own | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 
 ### Approval step
 
@@ -3507,7 +3671,7 @@ Every purchase document is one record with lines under it. This appendix lists e
 | Item | link | ✓ | Link to item |
 | Quantity | number | ✓ |  |
 | Rate | number | ✓ | Before GST, in rupees |
-| Discount pct | number | ✓ |  |
+| Discount % | number | ✓ |  |
 | Fx price | number |  | The rate in the quote's currency |
 
 ### Request for quotation
@@ -3604,7 +3768,7 @@ Every purchase document is one record with lines under it. This appendix lists e
 | Unit | text | ✓ | Link to unit of measure |
 | Factor | number |  |  |
 | Rate | number | ✓ | Before GST |
-| Discount pct | number | ✓ |  |
+| Discount % | number | ✓ |  |
 | Net rate | number | ✓ | Rate after discount; the cost goods enter stock at |
 | Tax code | link | ✓ | Link to tax code. From the item, not typed |
 | Request line | link |  | Link to purchase request line |
@@ -3678,14 +3842,14 @@ Every purchase document is one record with lines under it. This appendix lists e
 | Status | text | ✓ | Asked, Approved, Bought, In the store record, Accounts done, Closed, Turned down, Withdrawn, Cancelled |
 | Bought by | link | ✓ | Link to user. The employee who buys (and is owed the money) |
 | Entered by | link |  | Link to user. When someone else raised it for the buyer |
-| Approver | link | ✓ | Link to user. Senior to the buyer, never the buyer |
+| Approver | link |  | Link to user. Senior to the buyer, never the buyer; blank when no approver is needed |
 | Approved at | date and time |  |  |
 | Decision | text |  | Approved, Turned down. The approver's decision; an emergency keeps its status when turned down |
 | Approver's note | text |  | The approver's note |
 | What it is for | text | ✓ |  |
 | Why | text | ✓ | Why it could not wait for a purchase order |
-| Asset | link |  | Link to the fixed asset repaired (with fixed assets on) |
-| Asset note | text |  | The asset repaired, in words, when it is not in the register |
+| Asset | link |  | Link to fixed asset. The fixed asset a repair is for (with fixed assets on) |
+| Asset note | text |  | Which asset, machine, vehicle or place a repair is for, when not picked from the register |
 | Why it was not taken from the store | text |  | Not available where it is needed, The store could not be reached. Needed when the item is a stocked one |
 | Note on the stock reason | text |  |  |
 | Expected cost | number |  | What was expected to cost, with GST |
@@ -4383,7 +4547,7 @@ Every purchase document is one record with lines under it. This appendix lists e
 | Description | text |  |  |
 | Photo document | link |  | Link to employee document. Shown in pickers |
 | Kind | text | ✓ | Goods, Service |
-| Item type | text | ✓ | Raw material, Component, Packing, Semi finished, Finished good, Repacked good, Kit, Trading good, Consumable, Spare, By product, Scrap, Service |
+| Item type | text | ✓ | Raw material, Component, Packing material, Semi-finished goods, Finished goods, Repacked goods, Kit, Goods for resale, Consumable, Spare part, By-product, Scrap, Service |
 | Item category | link | ✓ | Link to item category |
 | Base uom | text | ✓ | Link to unit of measure |
 | Purchase uom | text |  | Link to unit of measure. Buy in: the base unit or one of the item's unit conversions |
@@ -4679,6 +4843,7 @@ The questions Help answers first when you search, for the purchase screens. Each
 | How do I compare the quotes for an RFQ and choose one? | Requests for quotation (RFQ) | Comparing the quotes and choosing one |
 | Our payment to a vendor came back from the bank | Pay vendors | A payment came back unpaid |
 | A vendor paid us money back | Pay vendors | The vendor pays money back |
+| How do I hide something on my dashboard? | Dashboards | Arrange |
 
 ## Glossary
 

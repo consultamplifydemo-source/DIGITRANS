@@ -15,12 +15,12 @@
  "home": {
   "id": "home",
   "anchor": "tour-home-and-the-side-menu",
-  "title": "Home: the tiles you are allowed to use",
+  "title": "Home: one tile for each department you work in",
   "legend": [
-   "Ask to buy: anyone can ask for something to be bought.",
-   "Purchase orders: Purchase's main screen.",
-   "Requests for quotation (RFQs).",
-   "Supplier bills (Accounts).",
+   "Banners take you straight to what needs you today.",
+   "My work: Ask to buy, Approvals, Spot or emergency buy and the other everyday tasks.",
+   "Purchase opens on its dashboard; its tasks are below the cards.",
+   "Stores: the same, for the store.",
    "Notices: what the app has told you.",
    "Help: opens the guide for any screen."
   ],
@@ -134,7 +134,7 @@
   "legend": [
    "Pick the vendor. Its rating shows beside the name.",
    "The day the goods should arrive.",
-   "The way you are buying: direct, contract rate, RFQ, spot or emergency.",
+   "The way you are buying: direct, contract rate or RFQ.",
    "Add each item. GST comes from the item, never typed.",
    "Send it for approval. Save keeps a draft."
   ],
@@ -152,7 +152,8 @@
    "Log a follow-up after each call or message.",
    "Date promised by the vendor.",
    "Amend: change quantity, date or rate.",
-   "Print it, or make a PDF and send it."
+   "Print it, or make a PDF and send it.",
+   "Ask to cancel: someone senior decides in Approvals."
   ],
   "note": "",
   "phone": false,
@@ -743,6 +744,68 @@
   "title": "Add stock",
   "legend": [
    "Within the company limit it posts at once; above it, it waits in Approvals."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "dash-purchase": {
+  "id": "dash-purchase",
+  "anchor": "tour-department-pages-and-their-dashboards",
+  "title": "The Purchase page: dashboard cards first, tasks below",
+  "legend": [
+   "Arrange: hide cards or move them up and down, for you alone.",
+   "A card: tap its name to open the screen behind it, already filtered.",
+   "Late purchase orders: opens Purchase orders at Late.",
+   "Work in Purchase: the department’s tasks.",
+   "Tap a task to open it."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "history": {
+  "id": "history",
+  "anchor": "tour-history-who-changed-this-record-and-when",
+  "title": "History of a purchase order",
+  "legend": [
+   "The clock button in the header opens History."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "settings-caps": {
+  "id": "settings-caps",
+  "anchor": "s-14-1",
+  "title": "The setting for text in capitals",
+  "legend": [
+   "Type “typed text” here to find it.",
+   "Pick ALL CAPITALS, or Capital first letter for the usual way.",
+   "A day here makes it start later; leave it empty to start now.",
+   "Save this one setting."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "caps-form": {
+  "id": "caps-form",
+  "anchor": "s-14-1",
+  "title": "With all capitals on: a request as it is typed",
+  "legend": [
+   "Typed in small letters, shown and saved in capitals."
+  ],
+  "note": "",
+  "phone": false,
+  "after": ""
+ },
+ "banks": {
+  "id": "banks",
+  "anchor": "s-11-6",
+  "title": "Bank and cash accounts, opened from Pay vendors",
+  "legend": [
+   "Add a bank or cash account."
   ],
   "note": "",
   "phone": false,
