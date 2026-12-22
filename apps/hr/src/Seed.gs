@@ -132,11 +132,19 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { return dtSeedLeftOut_(schema + '.' + name) ? dtRowsOf_([]) : dtReadTab_(book(schema).getSheetByName(name)); }
+  // 18 Dec 2026: the steps read the same few tabs (settings, number series, ledgers, companies) many times; a tab is read once and its copy
+  // handed out again until this upgrade writes to it (add, upd) or step 8 rewrites tabs, so setupAll fits in six minutes.
+  var nRead = 0, nUpd = 0, memo = {};
+  function tab(schema, name) {
+    if (dtSeedLeftOut_(schema + '.' + name)) return dtRowsOf_([]);
+    nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')');
+    var k = schema + '.' + name, m = memo[k] || (memo[k] = dtReadTab_(book(schema).getSheetByName(name)));
+    return { header: m.header, rows: m.rows.map(function (r) { return Object.assign({}, r); }), height: m.height, values: m.values };
+  }
   // writes here go straight to the tab, so the app's cached copy of that tab is dropped (it would otherwise be served for up to 6 hours)
   function forget(full) { try { Store.forget(full); } catch (e) {} }
-  function add(schema, name, rows) { if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
-  function upd(schema, name, row, changes) { if (dtSeedLeftOut_(schema + '.' + name)) return; dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
+  function add(schema, name, rows) { delete memo[schema + '.' + name]; if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
+  function upd(schema, name, row, changes) { if (dtSeedLeftOut_(schema + '.' + name)) return; delete memo[schema + '.' + name]; nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
 
   // 1. Permissions, roles and role rights follow the dictionary exactly (system roles only)
   var want = src('permission'), perms = tab('mdm', 'permission').rows, have = {};
@@ -185,7 +193,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 3. The first company's books: ledgers with the settings that name them, settings, number series, approval types, bank and
   //    cash accounts. The other group companies get them from dtGroupTopUp_.
-  var groups = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });
+  var groups = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });
   var led = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led[String(l.code)] = l; });
   var newLed = SA_LEDGERS_.filter(function (l) { return !led[l[0]] && groups[l[2]]; }).map(function (l) {
     return { code: l[0], name: l[1], ledger_group_id: groups[l[2]], ledger_type: l[3], cost_centre_required: false, allow_manual_posting: !!l[5], sch3_line: l[6] || '', status: 'active' };
@@ -271,7 +279,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
 
   // 8. Typed text starts with a capital; old rows brought in step (Caps.gs)
-  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } memo = {}; }   // it rewrites tabs: read them again
 
   // 9. Dashboard widget defaults for every company (the full system's step 67, Drop 25): a row per widget per company from the
   //    registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other group companies are also topped up by dtGroupTopUp_;
@@ -346,6 +354,7 @@ var SA_APPROVALS_ = [];
 var SA_SETTINGS_ = [
   // general
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'],   // Drop 6.1 (step 17)
+  ['text.capitals', 'first', 'CORE'],   // 21 Dec 2026: typed text saved with a capital first letter (first) or ALL CAPITALS (all)
   // not home.grouping: retired by Drop 25.1 (Home always shows departments; a row an older install has stays, kept off Settings);
   // not approvals.remind_hours / escalate_hours: HR raises no approval request (RH3)
   ['export.under_lut', 'no', 'C2'],   // Drop 4.1 (step 3): the Company page's LUT choice

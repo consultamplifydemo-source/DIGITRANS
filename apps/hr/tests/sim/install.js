@@ -116,7 +116,7 @@ check('every setting seeded is read by the app\'s code', unread.length === 0, un
 const ASIS = ['export.under_lut', 'hr.employee_code_pattern', 'hr.profile_on_first_sign_in'];   // the Company page's LUT choice; the two HR keys are shown under their key, as in the full system
 const offPage = setKeys.filter(k => !SETTING_SPEC[k] && !SETTING_HIDDEN_.test(k) && ASIS.indexOf(k) < 0);
 check('every setting seeded is on the Settings page or hidden (or shown under its key as in the full system)', offPage.length === 0, offPage);
-const otherDept = setKeys.filter(k => !/^(backup|approvals|home|hr|att|leave|rec|exit|pay|claim|review|bank|export|ledger)\./.test(k));
+const otherDept = setKeys.filter(k => !/^(backup|approvals|home|hr|att|leave|rec|exit|pay|claim|review|bank|export|ledger|text)\./.test(k));   // text.capitals: every installation's (22 Dec 2026)
 check('no setting of a department or module this app leaves out', otherDept.length === 0, otherDept);
 check('every approval type\'s table is kept', Store.all('mdm.transaction_type').every(t => keptFull.has(t.source_table)));
 

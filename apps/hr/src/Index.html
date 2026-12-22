@@ -772,10 +772,21 @@ document.addEventListener('keydown', function (e) {
 var CAPS_FIELD_SKIP_ = ['code', 'codes', 'gstin', 'pan', 'ifsc', 'email', 'mail', 'login', 'url', 'link', 'phone', 'mobile', 'tel', 'pin', 'pass', 'password', 'secret', 'otp', 'totp',
   'barcode', 'barcodes', 'hsn', 'sac', 'no', 'nos', 'ref', 'reference', 'registration', 'reg', 'challan', 'uan', 'esic', 'upi', 'token', 'vehicle', 'batch', 'lot', 'serial',
   'awb', 'folio', 'irn', 'ack', 'utr', 'cheque', 'instrument', 'account', 'cin', 'llpin', 'udyam', 'tan', 'evidence', 'qty', 'quantity'];   // whole words of the field's id, name and autocomplete
+/* 21 Dec 2026: a company on all capitals (setting text.capitals = all): text and typed numbers show in capitals as one types, by the rule the
+   server saves them with (dtCapAll_ in Caps.gs); e-mails, logins, links, secrets, UPI ids and bar codes stay as typed */
+var CAPS_ASIS_ = ['email', 'mail', 'login', 'url', 'link', 'pin', 'pass', 'password', 'secret', 'otp', 'totp', 'upi', 'token', 'barcode', 'barcodes', 'evidence'];
+var CAPS_ASIS_PAGES_ = ['signin', 'change', 'settings', 'copySystem', 'resetSystem'];   // settings hold codes (L1,L2; repair,gift) the app compares
+function capsAllOn() { return !!(typeof S !== 'undefined' && S.me && S.me.caps === 'all'); }
+function capsWords(x) { return ((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/); }
+function capAll(s) {
+  return String(s).split(/(\{\{[^}]*\}\}|\S*@\S+|(?:https?:\/\/|www\.)\S+)/i).map(function (x, i) { return i % 2 ? x : x.toUpperCase(); }).join('');
+}
 function capsField(e) {
+  if (typeof S !== 'undefined' && CAPS_ASIS_PAGES_.indexOf(S.page) >= 0) return;   // before 21 Dec 2026 a list of codes on Settings became Repair,gift
   var x = e.target; if (!x || x.hasAttribute('autocapitalize')) return;
   if (!(x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && ['', 'text', 'search'].indexOf((x.getAttribute('type') || '').toLowerCase()) >= 0))) return;
   if (['numeric', 'decimal', 'tel', 'email', 'url'].indexOf((x.getAttribute('inputmode') || '').toLowerCase()) >= 0) return;
+  if (capsAllOn()) { if (!capsWords(x).some(function (w) { return CAPS_ASIS_.indexOf(w) >= 0; })) x.setAttribute('autocapitalize', 'characters'); return; }
   if (((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/).some(function (w) { return CAPS_FIELD_SKIP_.indexOf(w) >= 0; })) return;
   x.setAttribute('autocapitalize', 'sentences');
 }
@@ -793,12 +804,13 @@ function capFirst(s) {
   return s.slice(0, i) + c.toUpperCase() + s.slice(i + 1);
 }
 function capsLiveOn(x) {
-  if (!x || x.getAttribute('autocapitalize') !== 'sentences' || x.readOnly || x.disabled) return false;
+  if (!x || x.getAttribute('autocapitalize') !== (capsAllOn() ? 'characters' : 'sentences') || x.readOnly || x.disabled) return false;
   if (/(^|[a-z_])q$|find|search|filter/i.test(x.id || '') || (x.getAttribute('enterkeyhint') || '') === 'search' || (x.getAttribute('type') || '') === 'search') return false;
   return true;
 }
 function capsLive(e) {
   var x = e.target; if (e.isComposing || !capsLiveOn(x)) return;
+  if (capsAllOn()) { var up = capAll(x.value); if (up === x.value) return; var s0 = x.selectionStart, s1 = x.selectionEnd; x.value = up; try { x.setSelectionRange(s0, s1); } catch (er) {} if (e.type !== 'input') x.dispatchEvent(new Event('input', { bubbles: true })); return; }
   var v = x.value, i = 0; while (i < v.length && CAPS_LEAD_.indexOf(v.charAt(i)) >= 0) i++;
   if (e.type === 'input' && !/[\s.,;:!?]/.test(v.slice(i)) && v.length - i < 2) return;   // wait for the second letter: it may be iPhone
   var n = capFirst(v); if (n === v) return;
@@ -2548,7 +2560,24 @@ function drawEmployeeForm() {
       }).join('') + '</div>' : '') + '</div>' +
       (e.changes.length ? '<div class="card"><b>' + esc(T('page.profile_changes', 'Profile changes')) + '</b>' + changeRows(e.changes, false) + '</div>' : '') + '<div id="ef_people"></div></main>';
   } else html += '</main>';
-  $('#app').innerHTML = html; if (e && e.id && $('#ef_people')) efPeople(e.id);   /* Drop 20.2, 20.4: reviews and training */
+  $('#app').innerHTML = html; efHideOff(L.offCols); if (e && e.id && $('#ef_people')) efPeople(e.id);   /* Drop 20.2, 20.4: reviews and training */
+}
+/** 19 Dec 2026: fields of a module switched off for the company are not kept by a save, so they are not offered; a card or a group left empty goes too. */
+function efHideOff(cols) {
+  if (!cols || !cols.length) return;
+  var off = {}; cols.forEach(function (c) { off[c] = true; });
+  if (off.probation_days && $('#ef_probend')) off._probend = true;
+  var cards = [];
+  [].slice.call(document.querySelectorAll('#app main [data-f]')).forEach(function (el) {
+    var lab = el.closest('label.f'); if (!lab || !(off[el.getAttribute('data-f')] || (off._probend && el.id === 'ef_probend'))) return;
+    lab.style.display = 'none'; var cd = lab.closest('.card'); if (cd && cards.indexOf(cd) < 0) cards.push(cd);
+  });
+  if (off._probend) { var pe = $('#ef_probend').closest('label.f'); if (pe) pe.style.display = 'none'; }
+  var shown = function (box) { return [].slice.call(box.querySelectorAll('label.f')).some(function (l) { return l.style.display !== 'none'; }); };
+  cards.forEach(function (cd) {
+    [].slice.call(cd.querySelectorAll('.form2')).forEach(function (f) { if (!shown(f)) { f.style.display = 'none'; var h = f.previousElementSibling; if (h && h.tagName === 'B') h.style.display = 'none'; } });
+    if (!shown(cd) && !cd.querySelector('button')) cd.style.display = 'none';
+  });
 }
 function efPosPicked() { var p = (S.efL.positions || []).filter(function (x) { return x.id === v('ef_pos'); })[0]; if (p && p.site && $('#ef_site')) $('#ef_site').value = p.site; }
 function saveEmployee() {
@@ -2835,7 +2864,7 @@ PAGES.reviewView = function () {
   var r = S.rvr, a = r.as, edit = r.acts && (a === 'self' || a === 'manager');
   var ratingTxt = function (lab, x) { return x == null ? '' : '<span class="chip">' + esc(lab) + ' ' + x + '</span> '; };
   var lines = r.lines.map(function (l) {
-    return '<div class="card"><div class="row"><b class="grow">' + esc(l.kra === 'Overall' ? rvT('overall', 'Overall') : l.kra) + '</b><span class="chip on">' + l.weight + '%</span></div>' +
+    return '<div class="card"><div class="row"><b class="grow">' + esc(String(l.kra).toLowerCase() === 'overall' ? rvT('overall', 'Overall') : l.kra) + '</b><span class="chip on">' + l.weight + '%</span></div>' +
       (l.kpis.length ? '<div class="list">' + l.kpis.map(function (k, j) { return '<div class="item"><span class="grow">' + esc(k.name) + '<br><span class="muted">' + esc(rvT('target', 'Target')) + ' ' + (k.target === '' ? '—' : esc(String(k.target)) + ' ' + esc(k.unit || '')) + ' ' + ms(k.better === 'lower' ? 'south' : 'north', 'font-size:14px') + '</span></span>' + (edit ? '<input id="ra_' + l.id + '_' + j + '" inputmode="decimal" aria-label="' + esc(rvT('actual', 'Actual')) + '" placeholder="' + esc(rvT('actual', 'Actual')) + '" value="' + esc(k.actual === '' || k.actual == null ? '' : String(k.actual)) + '" style="width:84px;min-height:44px">' : '<b>' + (k.actual === '' || k.actual == null ? '—' : esc(String(k.actual))) + '</b>') + '</div>'; }).join('') + '</div>' : '') +
       '<div>' + ratingTxt(rvT('stage_self', 'Self'), a === 'self' ? null : l.self) + ratingTxt(rvT('stage_manager', 'Manager'), a === 'manager' ? null : l.manager) + ratingTxt(rvT('stage_second', 'Second review'), a === 'second' ? null : l.second) + '</div>' +
       (l.selfComment && a !== 'self' ? '<span class="muted">' + esc(rvT('stage_self', 'Self')) + ': ' + esc(l.selfComment) + '</span>' : '') + (l.managerComment && a !== 'manager' ? '<span class="muted">' + esc(rvT('stage_manager', 'Manager')) + ': ' + esc(l.managerComment) + '</span>' : '') +
