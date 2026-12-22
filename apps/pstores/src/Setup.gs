@@ -42,8 +42,23 @@ function dtSetupDropCaches_() {
     if (typeof dtUiHashKey_ === 'function') c.removeAll(['en', 'hi', 'ml'].map(dtUiHashKey_));
   } catch (e) {}
 }
+/**
+ * 18 Dec 2026 (main 238eb41, a846f05, 7664ef0): where setupAll has got to, kept in script property SETUP_STEP as it goes ('<what> at <s> s'),
+ * so a run that Google stops at six minutes (Exceeded maximum execution time, no error of our own) still says where it was, and the last
+ * marks in SETUP_TRAIL; healthCheck shows both. A mark is written at most every 5 seconds unless forced, so it costs little.
+ */
+var DT_SETUP_T0_ = 0, DT_SETUP_MARKED_ = 0, DT_SETUP_TRAIL_ = [];
+function dtSetupMark_(what, force) {
+  if (!DT_SETUP_T0_) return;
+  var now = Date.now(); if (!force && now - DT_SETUP_MARKED_ < 5000) return;
+  DT_SETUP_MARKED_ = now;
+  var line = String(what).slice(0, 200) + ' at ' + Math.round((now - DT_SETUP_T0_) / 1000) + ' s';
+  DT_SETUP_TRAIL_.push(line); if (DT_SETUP_TRAIL_.length > 60) DT_SETUP_TRAIL_.shift();   // the last marks, so the step that takes the time shows
+  try { var pp = PropertiesService.getScriptProperties(); pp.setProperty('SETUP_STEP', line); pp.setProperty('SETUP_TRAIL', DT_SETUP_TRAIL_.join('\n')); } catch (e) {}
+}
 function dtSetupAllRun_() {
-  var t0 = Date.now();
+  var t0 = Date.now(); DT_SETUP_T0_ = t0; DT_SETUP_MARKED_ = 0; DT_SETUP_TRAIL_ = [];
+  dtSetupMark_('started', true);
   var log = [];
   var root = dtFolder_(dtRootPath_(), false);
   var cfgFolder = dtFolder_(dtRootPath_().concat(['config']), false);
@@ -65,6 +80,7 @@ function dtSetupAllRun_() {
     var sh = cfg.getSheetByName(name);
     if (sh && sh.getRange(1, 1).getValue() !== 'id') sh.setName('dd_' + name);
   });
+  dtSetupMark_('dictionary', true);
   var ddSynced = dtSyncDictionary_(cfg, props);
   if (ddSynced) log.push('Dictionary updated to ' + ddSynced);
 
@@ -114,6 +130,8 @@ function dtSetupAllRun_() {
     var ss = fileFor(t.schema, t.split);
     var key0 = t.schema + '|' + (t.split === 'fy' ? fy : '');
     if (i < doneTabs && !(t.split === 'fy' && !ss.getSheetByName(t.table))) { if (!fileMap.some(function (m) { return m.key === key0; })) fileMap.push({ key: key0, schema: t.schema, fy: t.split === 'fy' ? fy : '', id: ss.getId() }); return; }
+    if (i > doneTabs && i % 25 === 0) props.setProperty('SETUP_TABS', ver + '|' + i);   // tabs before i are done: a run Google stops keeps them
+    dtSetupMark_('tab ' + i + ' ' + t.schema + '.' + t.table, i % 25 === 0);
     if (Date.now() - t0 > 270000) {
       props.setProperty('SETUP_TABS', ver + '|' + i);
       throw new Error('Time limit near: run setupAll again to continue. Tabs checked so far: ' + i + ' of ' + ddt.length + (log.length ? ' (' + log.join('; ') + ')' : '') + '.');
@@ -147,17 +165,21 @@ function dtSetupAllRun_() {
 
   if (Date.now() - t0 > 240000) throw new Error('Time limit near: all tabs are up to date; run setupAll once more to finish (seed and repair).');
   // 6. Seed data (only into empty tabs).
+  dtSetupMark_('seed', true);
   var seeded = dtSeed_(fileMap, colsBy, fy, cfg, mctx);
   log = log.concat(seeded);
   // 6b. Drop 8.6.1: set-up rows an upgrade added to the first company are added to the other group companies too.
+  dtSetupMark_('group top-up', true);
   if (typeof dtGroupTopUp_ === 'function') log = log.concat(dtGroupTopUp_());
 
   // 7. Scheduled jobs.
+  dtSetupMark_('triggers', true);
   if (props.getProperty('COPY_KIND') !== 'records') dtEnsureTriggers_();   // Drop 12.2: a copy with the records does nothing by itself
 
   // pass 10: the cached copies of the tables, and (parity with main) the dictionary and files list, are dropped by setupAll at its end (dtSetupDropCaches_)
 
   props.setProperty('SETUP_DONE_AT', new Date().toISOString());
+  dtSetupMark_('finished', true);
   props.setProperty('DD_VERSION', typeof DT_DICTIONARY_VERSION !== 'undefined' ? DT_DICTIONARY_VERSION : 'dd-1.0');
   Logger.log('Setup finished in ' + Math.round((Date.now() - t0) / 1000) + ' s\n' + log.join('\n'));
   return log;
@@ -360,6 +382,7 @@ function jobNightlyFor_(user, sfx, started) {
 function jobHourly() { try { return jobHourlyRun_.apply(this, arguments); } finally { dtFlushRenew_(); } }   // Drop 24.5: writes sent, then their marks renewed
 function jobHourlyRun_() {
   if (!Jobs.sysUser()) return;
+  if (typeof dtCapsAllJob_ === 'function') Jobs.run('all_capitals', function () { return dtCapsAllJob_(Jobs.sysUser()); });   // 21 Dec 2026 (main 824243b): old records of a company on all capitals
   Jobs.eachCompany(function (user, sfx) {
     if (typeof dtCountHourly_ === 'function') Jobs.run('day_end_count' + sfx, function () { return dtCountHourly_(user); });
     if (typeof dtApprovalReminders_ === 'function') Jobs.run('approval_reminders' + sfx, function () { return dtApprovalReminders_(user); });

@@ -138,11 +138,19 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * Upgrade steps for an existing installation. Each one checks before it writes, so running setupAll again changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { return dtSeedLeftOut_(schema + '.' + name) ? dtRowsOf_([]) : dtReadTab_(book(schema).getSheetByName(name)); }
+  // 18 Dec 2026 (main 7664ef0): a tab is read once and its copy handed out again until this upgrade writes to it (add, upd) or step 5
+  // rewrites tabs, so setupAll fits in six minutes; each read and update is a mark (dtSetupMark_, main a846f05)
+  var nRead = 0, nUpd = 0, memo = {};
+  function tab(schema, name) {
+    if (dtSeedLeftOut_(schema + '.' + name)) return dtRowsOf_([]);
+    nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')');
+    var k = schema + '.' + name, m = memo[k] || (memo[k] = dtReadTab_(book(schema).getSheetByName(name)));
+    return { header: m.header, rows: m.rows.map(function (r) { return Object.assign({}, r); }), height: m.height, values: m.values };
+  }
   // writes here go straight to the tab, so the app's cached copy of that tab is dropped (it would otherwise be served for up to 6 hours)
-  function forget(full) { try { Store.forget(full); } catch (e) {} }
-  function add(schema, name, rows) { if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
-  function upd(schema, name, row, changes) { if (dtSeedLeftOut_(schema + '.' + name)) return; dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
+  function forget(full) { delete memo[full]; try { Store.forget(full); } catch (e) {} }
+  function add(schema, name, rows) { delete memo[schema + '.' + name]; if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
+  function upd(schema, name, row, changes) { if (dtSeedLeftOut_(schema + '.' + name)) return; delete memo[schema + '.' + name]; nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
 
   // 1. Permissions, roles and role rights follow the dictionary exactly (system roles only)
   var want = src('permission'), perms = tab('mdm', 'permission').rows, have = {};
@@ -196,7 +204,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 3. The first company's set-up: ledgers with the settings that name them, settings, number series, approval types with
   //    their tiers, TDS codes, bank accounts and item categories. The other group companies get them from dtGroupTopUp_.
-  var groups = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });
+  var groups = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });
   var led = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led[String(l.code)] = l; });
   var newLed = PS_LEDGERS_.filter(function (l) { return !led[l[0]] && groups[l[2]]; }).map(function (l) {
     return { code: l[0], name: l[1], ledger_group_id: groups[l[2]], ledger_type: l[3], cost_centre_required: false, allow_manual_posting: !!l[5], sch3_line: l[6] || '', status: 'active' };
@@ -230,7 +238,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   // the five purchase classes: a top-level category for each, with the ledger its purchases go to
   var cats = tab('mdm', 'item_category').rows.filter(function (c) { return c.company_id === company.id && !c.deleted_at; }), hasCls = {};
   cats.forEach(function (c) { if (!c.parent_id && c.purchase_class) hasCls[c.purchase_class] = true; });
-  add('mdm', 'item_category', PS_CATEGORIES_.filter(function (c) { return !hasCls[c[1]] && !cats.some(function (x) { return x.name === c[0]; }); })
+  add('mdm', 'item_category', PS_CATEGORIES_.filter(function (c) { return !hasCls[c[1]] && !cats.some(function (x) { return dtLow_(x.name) === dtLow_(c[0]); }); })
     .map(function (c) { return { name: c[0], parent_id: '', purchase_class: c[1], default_ledger_id: c[2] && led[c[2]] ? led[c[2]].id : '', itc_blocked: false, status: 'active' }; }));
 
   // 4. One designation on the org chart for each job role, off like its role (code JR-<role>). Switching the job role
@@ -265,7 +273,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
 
   // 5. Typed text starts with a capital; old rows brought in step (Caps.gs)
-  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } memo = {}; }
   // 6. Drop 25: dashboard widget defaults for every company
   //     a row per widget per company from the registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other companies
   //     are also topped up by dtGroupTopUp_; both seed from the registry, never from another company's tuning.
@@ -344,6 +352,7 @@ var PS_APPROVALS_ = [
 var PS_SETTINGS_ = [
   // general
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'], ['reminders.enabled', 'yes', 'CORE'], ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'],
+  ['text.capitals', 'first', 'CORE'],   // 21 Dec 2026 (main 824243b): first letter, or all capitals (Caps.gs)
   ['home.grouping', 'flat', 'CORE'], ['parties.require_documents', 'yes', 'CORE'], ['parties.expired_docs', 'warn', 'CORE'], ['parties.expiry_remind_days', '30', 'CORE'],
   ['parties.expiry_exception_levels', 'L1,L2', 'CORE'], ['parties.strict_ids', 'yes', 'CORE'], ['parties.verify_checklist', 'yes', 'CORE'], ['parties.read_documents', 'yes', 'CORE'],
   ['pdf.footer', 'none', 'CORE'], ['pdf.show_bank', 'yes', 'CORE'], ['pdf.terms_purchase', 'none', 'CORE'],

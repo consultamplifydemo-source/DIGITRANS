@@ -18,7 +18,7 @@ dtIndRegister_(CLIENT_STOCK_ACTIONS);
 function dtCsOn_(user) { dtIndOn_(user, 'WMS', 'ops.warehouse_move'); }
 function dtCsMoves_(user, f) { return Store.find('ops.warehouse_move', function (m) { return m.company_id === user.companyId && m.status === 'posted' && (!f || f(m)); }); }
 /** Balance of a client item (optionally at a place) at the end of a day (or now). */
-function dtCsBal_(user, itemId, place, upto) { return dtCsMoves_(user, function (m) { return m.client_item_id === itemId && (place == null || (m.place || '') === place) && (!upto || dtDay_(m.move_on) <= upto); }).reduce(function (s, m) { return s + (m.kind === 'in' ? 1 : -1) * dtNum_(m.qty); }, 0); }
+function dtCsBal_(user, itemId, place, upto) { return dtCsMoves_(user, function (m) { return m.client_item_id === itemId && (place == null || dtNameIs_(m.place, place || '')) && (!upto || dtDay_(m.move_on) <= upto); }).reduce(function (s, m) { return s + (m.kind === 'in' ? 1 : -1) * dtNum_(m.qty); }, 0); }
 function apiCsHome_(p, user) {
   dtCsOn_(user);
   var items = Store.find('ops.client_stock_item', function (x) { return x.company_id === user.companyId; }).map(function (x) { return { id: x.id, version: x.version, partyId: x.customer_party_id, client: dtParty_(x.customer_party_id).name || '', name: x.name, code: x.code || '', uom: x.uom, storage: dtNum_(x.storage_rate), inRate: dtNum_(x.in_rate), outRate: dtNum_(x.out_rate), serviceItemId: x.service_item_id, status: x.status }; }).sort(function (a, b) { return (a.client + a.name).localeCompare(b.client + b.name); });

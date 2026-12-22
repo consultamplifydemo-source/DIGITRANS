@@ -13,7 +13,7 @@ const hr = mk('Hema', 'hema25a@demo.in', ['HR_EXEC'], '836042');
 const can = (tok, c) => Auth.user(tok).can(c);
 check('table mdm.user_widget exists', Config.has('mdm.user_widget'));
 check('table cfg.dashboard_widget exists', Config.has('cfg.dashboard_widget'));
-check('the dictionary is pstores-1.3', DT.DD_VERSION === 'pstores-1.3', DT.DD_VERSION);
+check('the dictionary is pstores-1.3 or later', /^pstores-1\.([3-9]|\d\d)$/.test(DT.DD_VERSION), DT.DD_VERSION);
 check('GM holds mdm.user_widget.lock', can(gm, 'mdm.user_widget.lock'));
 check('CLIENT_SUPER holds mdm.user_widget.lock', can(sup, 'mdm.user_widget.lock'));
 check('PURCHASE_EXEC lacks mdm.user_widget.lock', !can(pe, 'mdm.user_widget.lock'));

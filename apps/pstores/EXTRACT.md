@@ -1,8 +1,8 @@
-# Purchase & Stores app (pstores): extract from dd-3.08
+# Purchase & Stores app (pstores): extract from dd-3.10
 
-For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.10 (372 tables). Every table and column name is exactly as in dd-3.10. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 152 tables and 3197 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 212.
+**In the extract:** 152 tables and 3197 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 220.
 
 Modules: CORE, C1, C2, C4, C5, C12, X1, X9, JOB, SER, EXP, WMS, QC.
 
@@ -14,7 +14,7 @@ Modules: CORE, C1, C2, C4, C5, C12, X1, X9, JOB, SER, EXP, WMS, QC.
 5. **Named by the kept code:** tables the files that obviously stay (Purchase, Sourcing, Receiving, Payables, Stores, Batches and the rest) read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.10 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -242,7 +242,7 @@ The one exception to "nothing new is added": app captions, key group `app.` (6 r
 | app.not_checked | Not checked |
 | app.cs_record_bill | Record this month's bill |
 
-## Tables left out (212)
+## Tables left out (220)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).
 
 - **fin:** asset_check, asset_check_line, asset_source, asset_txn, audit_engagement, audit_note, audit_query, audit_reply, balance_confirmation, bank_line, bank_match, bank_recon, bank_statement, borrowing, borrowing_due, borrowing_txn, budget, budget_exception, budget_line, budget_transfer, consol_adjustment, consol_entity, depreciation_line, depreciation_run, expense_claim, expense_claim_line, gst_amendment, gst_challan, ic_note, ic_settlement, investment, investment_txn, it_block_year, pdc, prior_balance, provision_run, receipt, refund_voucher, tds_credit
@@ -250,6 +250,7 @@ These stay in the full DigiTrans system. Reading one gives no rows; writing one 
 - **mdm:** asset, asset_class, credit_group, customer, decision_right, designation_kra, employee, exchange_rate, holiday_calendar, it_block, leave_type, licence, licence_event, message_template, onboarding_item, position, price_list, price_list_item, salary_component, scheme, shift, statutory_rate, work_rule, work_site
 - **ops:** appointment, appt_service, batch_record, beat, beat_visit, bom, bom_line, bookable_unit, booking, class_attendance, client_site, collection_note, collection_point, collection_round, course, course_batch, crop_cycle, cycle_entry, deployment, deployment_bill, dining_table, donation, enrolment, event, event_bill, event_cost, formula, formula_line, franchise, franchise_report, fund, kitchen_order, kitchen_order_line, lease, lease_bill, listing, maintenance, member, member_plan, milestone, mkp_settlement, online_order, patient, patient_visit, plot, points_ledger, policy, project_deal, project_rate, property, provider, recipe, recipe_line, rental, rental_bill, rental_item, rental_line, service_job, service_part, ticket, ticket_note, timesheet, trip, trip_expense, vehicle, weighing, wo_line, wo_output, work_order
 - **purchase:** batch_recall_line, bill_of_entry
+- **rnd:** parameter, project, spec_line, stability_point, stability_study, test_result, trial, trial_line
 - **rpt:** monthly_fact, saved_view
 - **sales:** commission_line, commission_plan, commission_run, contract, contract_bill, contract_line, credit_note, credit_note_line, crm_activity, delivery, delivery_line, invoice, invoice_line, lead, package, package_line, pos_bill, pos_session, quotation, quotation_line, return_disposition, sales_order, sales_target, so_line
 - **wf:** announcement, announcement_read, conversation, conversation_member, message, project, record_doc, record_version, task, task_note

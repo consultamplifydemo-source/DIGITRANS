@@ -100,11 +100,13 @@ function v(id) { var e = $(id); return e ? e.value.trim() : ''; }
 function d8(ymd) { if (!ymd) return ''; var x = new Date(String(ymd).slice(0, 10) + 'T00:00'); return isNaN(x) ? ymd : x.toLocaleDateString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'long', year: 'numeric' }); }
 function dt8(iso) { if (!iso) return ''; var x = new Date(iso); return x.toLocaleString(LANG === 'en' ? 'en-IN' : LANG + '-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
 function setLang(l) { LANG = l; try { localStorage.setItem('dt_lang', l); } catch (e) {} draw(); }
+var CAPS_ALL_ = false;   // the business keeps text in capitals (sent with every answer)
 function call(action, payload, done) {
   $('busy').style.display = 'flex'; payload = payload || {}; payload.token = TOKEN;
   google.script.run.withSuccessHandler(function (r) {
     $('busy').style.display = 'none';
     document.querySelectorAll('.err').forEach(function (e) { e.remove(); });
+    if (r.caps) CAPS_ALL_ = r.caps === 'all';
     if (!r.ok) {
       var e0 = (r.errors || [])[0] || {};
       if (e0.code === 'link' || (KIND !== 'x' && !D)) { D = null; $('app').innerHTML = '<div class="card note">' + ms('link_off') + ' ' + esc(t('gone')) + '</div>'; return; }
@@ -259,10 +261,19 @@ function vRegister() {
 var CAPS_FIELD_SKIP_ = ['code', 'codes', 'gstin', 'pan', 'ifsc', 'email', 'mail', 'login', 'url', 'link', 'phone', 'mobile', 'tel', 'pin', 'pass', 'password', 'secret', 'otp', 'totp',
   'barcode', 'barcodes', 'hsn', 'sac', 'no', 'nos', 'ref', 'reference', 'registration', 'reg', 'challan', 'uan', 'esic', 'upi', 'token', 'vehicle', 'batch', 'lot', 'serial',
   'awb', 'folio', 'irn', 'ack', 'utr', 'cheque', 'instrument', 'account', 'cin', 'llpin', 'udyam', 'tan', 'evidence', 'qty', 'quantity'];   // whole words of the field's id, name and autocomplete
+/* 21 Dec 2026 (main 824243b): a business on all capitals (setting text.capitals = all): text and typed numbers show in capitals as one types,
+   by the rule the server saves them with (dtCapAll_ in Caps.gs); e-mails, logins, links, secrets, UPI ids and bar codes stay as typed */
+var CAPS_ASIS_ = ['email', 'mail', 'login', 'url', 'link', 'pin', 'pass', 'password', 'secret', 'otp', 'totp', 'upi', 'token', 'barcode', 'barcodes', 'evidence'];
+function capsAllOn() { return !!(typeof CAPS_ALL_ !== 'undefined' && CAPS_ALL_); }
+function capsWords(x) { return ((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/); }
+function capAll(s) {
+  return String(s).split(/(\{\{[^}]*\}\}|\S*@\S+|(?:https?:\/\/|www\.)\S+)/i).map(function (x, i) { return i % 2 ? x : x.toUpperCase(); }).join('');
+}
 function capsField(e) {
   var x = e.target; if (!x || x.hasAttribute('autocapitalize')) return;
   if (!(x.tagName === 'TEXTAREA' || (x.tagName === 'INPUT' && ['', 'text', 'search'].indexOf((x.getAttribute('type') || '').toLowerCase()) >= 0))) return;
   if (['numeric', 'decimal', 'tel', 'email', 'url'].indexOf((x.getAttribute('inputmode') || '').toLowerCase()) >= 0) return;
+  if (capsAllOn()) { if (!capsWords(x).some(function (w) { return CAPS_ASIS_.indexOf(w) >= 0; })) x.setAttribute('autocapitalize', 'characters'); return; }
   if (((x.id || '') + ' ' + (x.getAttribute('data-f') || '') + ' ' + (x.getAttribute('autocomplete') || '')).toLowerCase().split(/[^a-z]+/).some(function (w) { return CAPS_FIELD_SKIP_.indexOf(w) >= 0; })) return;
   x.setAttribute('autocapitalize', 'sentences');
 }
@@ -280,12 +291,13 @@ function capFirst(s) {
   return s.slice(0, i) + c.toUpperCase() + s.slice(i + 1);
 }
 function capsLiveOn(x) {
-  if (!x || x.getAttribute('autocapitalize') !== 'sentences' || x.readOnly || x.disabled) return false;
+  if (!x || x.getAttribute('autocapitalize') !== (capsAllOn() ? 'characters' : 'sentences') || x.readOnly || x.disabled) return false;
   if (/(^|[a-z_])q$|find|search|filter/i.test(x.id || '') || (x.getAttribute('enterkeyhint') || '') === 'search' || (x.getAttribute('type') || '') === 'search') return false;
   return true;
 }
 function capsLive(e) {
   var x = e.target; if (e.isComposing || !capsLiveOn(x)) return;
+  if (capsAllOn()) { var up = capAll(x.value); if (up === x.value) return; var s0 = x.selectionStart, s1 = x.selectionEnd; x.value = up; try { x.setSelectionRange(s0, s1); } catch (er) {} if (e.type !== 'input') x.dispatchEvent(new Event('input', { bubbles: true })); return; }
   var v = x.value, i = 0; while (i < v.length && CAPS_LEAD_.indexOf(v.charAt(i)) >= 0) i++;
   if (e.type === 'input' && !/[\s.,;:!?]/.test(v.slice(i)) && v.length - i < 2) return;   // wait for the second letter: it may be iPhone
   var n = capFirst(v); if (n === v) return;

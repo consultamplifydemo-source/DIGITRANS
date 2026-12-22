@@ -88,5 +88,9 @@
   "vendor_portal": {
     "topic": "rfq",
     "says": "quotes are in|how many quotes"
+  },
+  "all_capitals": {
+    "topic": "screens",
+    "says": "in capitals"
   }
 }
