@@ -5,5 +5,6 @@
  "offscreen:parties.unverified": "the parties waiting to be verified, as a list of their own; the Verify screen takes them from verify.list, which calls the same code",
  "doc:fin.payment": "Sales app: a payment is made only by Commission's Record the payment and by Refunds; no screen here lists or acts on payments by their status (Pay vendors is in the Finance app)",
  "doc:mdm.vendor": "Sales app: a vendor is kept only as a commission agent, its status picked on the party form; the vendor lifecycle with its steps is in the Purchase & Stores app",
+ "setting:text.capitals": "said in the screens topic's what-if Why my text starts with a capital (all capitals, old records put in capitals); the check also wants the word undo, which the full system's Help has only in topics this app leaves out (GST set-off, loans)",
  "setting:tds.enabled": "hidden from Settings in the Sales app (SETTING_HIDDEN_ in Admin.gs): it only showed an agent's TDS fields, which this app does not have"
 }

@@ -43,7 +43,7 @@ const fresh = () => { Object.assign(Config, { _ss: {}, _dd: null, _files: null }
 
 check('the older code was sales-1.0 and made its sale', before.version === 'sales-1.0' && before.invoices === 1, before);
 check('the older install seeded home.grouping (now retired)', before.homeGrouping === 1, before.homeGrouping);
-check('the upgrade raised the dictionary to ' + DT.DD_VERSION, prop('DD_VERSION') === DT.DD_VERSION && DT.DD_VERSION === 'sales-1.1', prop('DD_VERSION'));
+check('the upgrade raised the dictionary to ' + DT.DD_VERSION, prop('DD_VERSION') === DT.DD_VERSION && /^sales-1\.([1-9]|\d\d)$/.test(DT.DD_VERSION), prop('DD_VERSION'));
 
 // ---- a second setupAll changes nothing
 fresh();

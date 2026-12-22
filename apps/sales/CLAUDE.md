@@ -53,8 +53,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   currencies, finance screens (chart, vouchers, books, GST and TDS returns, bank reconciliation, fixed assets, budgets, year end),
   operations (production, service, projects and timesheets), tasks and messages, documents and licences, group trading.
 
-## The dictionary is a strict subset of dd-3.08
-- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (was dd-3.04 until 13 Dec 2026). `source/tables.txt` lists the tables
+## The dictionary is a strict subset of dd-3.09
+- `tools/dictionary/source/dd-3.09.json` is the full system's `tests/sim/dictionary.json` at 4a20296 (dd-3.08 until 22 Dec 2026, dd-3.04 until 13 Dec 2026; main's dd-3.10 adds only R&D, which this app does not have). `source/tables.txt` lists the tables
   kept (129 tables, 2,551 columns; 92 columns dropped from kept tables, 235 tables left out), `source/app.json` has `modules`,
   `text_drop` (caption groups of modules left out), `text_keep` (single captions of those groups a kept screen still names, such as
   the agreement screens' `bg.*`), `exclude`, `extra_perms`, `keep_perms` (exact rights kept though their module is not:
@@ -72,7 +72,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`sales.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `sales-1.1` (13 Dec 2026; was `sales-1.0`). The coordinator found that `dtSyncDictionary_`
+- **Version:** the dictionary is `sales-1.2` (22 Dec 2026, parity 26: the Owner holds `mdm.item_checklist.create` and `.edit`; was `sales-1.1` from 13 Dec 2026, `sales-1.0` before). The coordinator found that `dtSyncDictionary_`
   (Setup.gs) returns at once while the script property `DD_VERSION` equals the dictionary's version, and the captions are topped up
   from the config's `dd_ui_text` tab, which only that copy fills: on an unchanged version a live system (dtsales) would never get
   new captions or tables. So every change to the dictionary raises the version, here for the Lang 9 captions and the two dashboard
@@ -133,7 +133,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   Company page has the Bank and cash accounts card (moved from the chart of accounts). No portal pages.
 - **Register PDFs** show a code by the same caption as the screen, Excel and CSV (`<pre>.<code>`, else `opt.<code>`, else
   `app.<x>` in `cfg.ui_text`), so 11.05 reads Back to the store, not Restock.
-- `Util.gs`: client `sales`, Drive folder `DigiTrans › sales`, config `sales_config`, `DD_VERSION` `sales-1.1`, product name
+- `Util.gs`: client `sales`, Drive folder `DigiTrans › sales`, config `sales_config`, `DD_VERSION` `sales-1.2`, product name
   `DigiTrans Sales` (the browser tab until the company has a name).
 
 ## Install and seed
@@ -205,6 +205,24 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   25.1: Home is departments; no ops or mgmt departments (no tiles for them); `home.grouping` is no longer seeded and is hidden
   from Settings (old rows stay), `home.layout` is gone, `mdm.user.home_layout` stays not used. Seed step 6 writes the dashboard
   defaults. Help: the dashboards topic and the start topic in three languages. drop25c (HR, operations, Management) is not ported.
+
+## Parity with the full system (22 Dec 2026, parity 26: main b73bdb9..44526e5)
+- **Came:** the Owner makes and changes checklists (4a20296; dictionary `sales-1.2` from dd-3.09; `ownerchecklist.js`). setupAll keeps
+  where it has got to (238eb41, a846f05, 7664ef0): `dtSetupMark_` writes script properties `SETUP_STEP` and `SETUP_TRAIL`, `SETUP_TABS`
+  is saved every 25 tabs, healthCheck shows `setup`; `dtUpgrade_` (Seed.gs) reads a tab once until it writes to it (memo, emptied by
+  step 5's capitals); `dtCapsExisting_` marks `CAPS_EXISTING` = done after a whole pass and runs on setup's clock (`setupmark.js`,
+  `caps.js`). A column of a module switched off is left out of the edit log in `Tx.update`, never a computed column (df14e71 with
+  aa81d0a; `modoff.js`, on the customer's agent (COM) and the item's ABC class (X1), as the app has no employee form). Setting
+  `text.capitals` (first or all; seeded first in `SA_SETTINGS_`, Settings › general) with Caps.gs as main's (824243b) cut by
+  `capscut.js` and the all-capitals lists trimmed to this app's tables and settings, the hourly job `all_capitals`, `me.caps`, the
+  page's typing in capitals and Settings left as typed, `dtSameText_`, `dtNameIs_`, `dtLow_`, `dtByNameMap_` and their call sites
+  here (Masters, Common (bank account ledger name), Industry, Online, Returns, Sales, Seed step 3, Group top-up), Help's what-if
+  (`allcaps.js`, `uiallcaps.js`; `DT_CAPS_ALL=1` runs any test on all capitals).
+- **Left out, and why:** main's seed step 68 (switch rows for the catalogue): this app's upgrade step 2 already adds a missing switch
+  row, on, and `dtGroupTopUp_` copies it to the other companies; `setupmark.js` proves a row taken away comes back on and a second
+  run changes nothing. `uimodoff.js` and the employee form's `offCols` (HR only; no employee form here). Drop 26 (R&D, dd-3.10): every
+  change of it is for R&D (tables, tiles, registers 14.01–14.03, numbers, captions, nightly step) or other departments' files; nothing
+  general to take. The booking-page part of `uiallcaps.js` (no booking page). Notes-only commits.
 
 ## Known, for Amplify and the CA
 - **14.11 Output GST by bill** follows the full system's rules: a credit note on nil-rated lines is a minus row in table 8 (GSTR-1

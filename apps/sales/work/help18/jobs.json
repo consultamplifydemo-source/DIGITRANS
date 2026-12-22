@@ -1,4 +1,8 @@
 {
+ "all_capitals": {
+  "topic": "screens",
+  "says": "in capitals"
+ },
  "approval_reminders": {
   "topic": "approve",
   "says": "remind"
