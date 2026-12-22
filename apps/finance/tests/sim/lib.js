@@ -6,12 +6,14 @@ const SRC = (process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(_
 // Drop 19.80 pass 4: CAPS_AUDIT=<file> records saved values that start with a small letter in a free-text column the rule leaves alone
 if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
   const capsOrig = dtCapsRow_;
-  global.dtCapsRow_ = function (full, obj, copy) {
-    const out = capsOrig(full, obj, copy);
+  global.dtCapsRow_ = function (full, obj, copy, companyId) {
+    const out = capsOrig(full, obj, copy, companyId);
     try { const t = Config.table(full); Object.keys(obj || {}).forEach(k => { const c = t.cols.find(x => x.n === k); if (!c || !/^(text|varchar)/.test(c.t) || c.ch || c.ref || c.s || dtCapsColOn_(full, c)) return; const v = out[k]; if (typeof v === 'string' && /^[\s"'(]*[a-z]/.test(v)) fs.appendFileSync(process.env.CAPS_AUDIT, JSON.stringify([full + '.' + k, v.slice(0, 80)]) + '\n'); }); } catch (e) {}
     return out;
   };
 }
+// 21 Dec 2026 (main 824243b): DT_CAPS_ALL=1 runs a test with every company on all capitals (text.capitals = all), to find names and codes the code compares by spelling
+if (process.env.DT_CAPS_ALL) Store.find('cfg.settings', x => x.key === 'text.capitals').forEach(s2 => Store.apply('cfg.settings', [], [{ id: s2.id, row: Object.assign({}, s2, { value: 'all' }) }]));
 // Party documents are switched off for the older tests (drop71 switches them on); set DT_DOCS=1 to keep them on.
 if (!process.env.DT_DOCS) { const s0 = Store.find('cfg.settings', x => x.key === 'parties.require_documents')[0]; if (s0) Store.apply('cfg.settings', [], [{ id: s0.id, row: Object.assign({}, s0, { value: 'no' }) }]); }
 // Drop 17.3: the entry checks, Accounts' checklist and reading the files are switched off for the older tests (drop173 switches them on).

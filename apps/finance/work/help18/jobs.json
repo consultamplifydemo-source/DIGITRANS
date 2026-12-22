@@ -78,5 +78,9 @@
   "settings": {
     "topic": "settings",
     "says": "future date|from a date|later date|takes effect"
+  },
+  "all_capitals": {
+    "topic": "screens",
+    "says": "in capitals"
   }
 }

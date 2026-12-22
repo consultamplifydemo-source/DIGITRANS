@@ -143,11 +143,19 @@ function dtSeed_(fileMap, colsBy, fy, cfg, mctx) {
  * changes nothing.
  */
 function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
-  function tab(schema, name) { return dtSeedLeftOut_(schema + '.' + name) ? dtRowsOf_([]) : dtReadTab_(book(schema).getSheetByName(name)); }
+  // 18 Dec 2026 (main 7664ef0, a846f05): a tab is read once and its copy handed out again until this upgrade writes to it (add, upd) or
+  // part 5 rewrites tabs, so setupAll fits in six minutes; the reads and updates are counted in setup's marks (dtSetupMark_).
+  var nRead = 0, nUpd = 0, memo = {};
+  function tab(schema, name) {
+    if (dtSeedLeftOut_(schema + '.' + name)) return dtRowsOf_([]);
+    nRead++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade read ' + nRead + ' ' + schema + '.' + name + ' (updates ' + nUpd + ')');
+    var k = schema + '.' + name, m = memo[k] || (memo[k] = dtReadTab_(book(schema).getSheetByName(name)));
+    return { header: m.header, rows: m.rows.map(function (r) { return Object.assign({}, r); }), height: m.height, values: m.values };
+  }
   // writes here go straight to the tab, so the app's cached copy of that tab is dropped (it would otherwise be served for up to 6 hours)
   function forget(full) { try { Store.forget(full); } catch (e) {} }
-  function add(schema, name, rows) { if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
-  function upd(schema, name, row, changes) { if (dtSeedLeftOut_(schema + '.' + name)) return; dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
+  function add(schema, name, rows) { delete memo[schema + '.' + name]; if (rows.length && !dtSeedLeftOut_(schema + '.' + name)) { dtSetupInsert_(book(schema), name, colsBy[schema + '.' + name], rows, ctx); log.push('Added ' + rows.length + ' to ' + schema + '.' + name); forget(schema + '.' + name); } }
+  function upd(schema, name, row, changes) { delete memo[schema + '.' + name]; if (dtSeedLeftOut_(schema + '.' + name)) return; nUpd++; if (typeof dtSetupMark_ === 'function') dtSetupMark_('upgrade update ' + nUpd + ' ' + schema + '.' + name + ' (reads ' + nRead + ')'); dtSetupUpdate_(book(schema), name, colsBy[schema + '.' + name], row, changes, ctx); forget(schema + '.' + name); }
 
   // 1. Permissions, roles and role rights follow the dictionary exactly (system roles only)
   var want = src('permission'), perms = tab('mdm', 'permission').rows, have = {};
@@ -202,7 +210,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
 
   // 3. The first company's set-up: ledgers with the settings that name them, settings, number series, approval types with
   //    their tiers, TDS and TCS codes, bank accounts and item categories. The other group companies get them from dtGroupTopUp_.
-  var groups = {}; tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });
+  var groups = dtByNameMap_(); tab('mdm', 'ledger_group').rows.forEach(function (g) { if (g.company_id === company.id && !g.deleted_at) groups[g.name] = g.id; });   // 21 Dec 2026 (main 824243b): whatever capitals the company keeps
   var led = {}; tab('mdm', 'ledger').rows.forEach(function (l) { if (l.company_id === company.id) led[String(l.code)] = l; });
   var newLed = SA_LEDGERS_.filter(function (l) { return !led[l[0]] && groups[l[2]]; }).map(function (l) {
     return { code: l[0], name: l[1], ledger_group_id: groups[l[2]], ledger_type: l[3], cost_centre_required: false, allow_manual_posting: !!l[5], sch3_line: l[6] || '', status: 'active' };
@@ -239,7 +247,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
     { ledger_id: led['1210'].id, account_kind: 'current', bank_name: '[BANK NAME]', is_default_receipt: true }
   ]);
   var cats = tab('mdm', 'item_category').rows.filter(function (c) { return c.company_id === company.id && !c.deleted_at; });
-  add('mdm', 'item_category', SA_CATEGORIES_.filter(function (c) { return !cats.some(function (x) { return x.name === c[0]; }); })
+  add('mdm', 'item_category', SA_CATEGORIES_.filter(function (c) { return !cats.some(function (x) { return dtLow_(x.name) === dtLow_(c[0]); }); })
     .map(function (c) { return { name: c[0], parent_id: '', purchase_class: c[1], default_ledger_id: c[2] && led[c[2]] ? led[c[2]].id : '', itc_blocked: false, status: 'active' }; }));
   // Fixed assets (Drop 10.7, module X2): the income-tax blocks and the asset classes on their ledgers, once for a company with none
   if (!tab('mdm', 'it_block').rows.some(function (b) { return b.company_id === company.id; })) {
@@ -282,7 +290,7 @@ function dtUpgrade_(book, colsBy, ctx, src, log, mctx) {
   });
 
   // 5. Typed text starts with a capital; old rows brought in step (Caps.gs)
-  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } }
+  if (typeof dtCapsExisting_ === 'function') { try { dtCapsExisting_(ctx, log); } catch (e) { log.push('Capital first letters: ' + e.message); } memo = {}; }
 
   // 6. Drop 25 (main's step 67): dashboard widget defaults for every company
   //    a row per widget per company from the registry (Dashboards.gs); a row DigiTrans tuned is left alone. The other companies
@@ -446,6 +454,7 @@ var SA_SETTINGS_ = [
   ['backup.enabled', 'yes', 'CORE'], ['backup.keep_days', '14', 'CORE'], ['reminders.enabled', 'yes', 'CORE'],   // Drop 6.1
   ['approvals.remind_hours', '24', 'CORE'], ['approvals.escalate_hours', '48', 'CORE'], ['home.grouping', 'flat', 'CORE'],   // Drop 7
   ['parties.require_documents', 'yes', 'CORE'],   // Drop 7.1
+  ['text.capitals', 'first', 'CORE'],   // 21 Dec 2026 (main 824243b): first letter, or all capitals (Caps.gs)
   ['parties.expired_docs', 'warn', 'CORE'], ['parties.expiry_remind_days', '30', 'CORE'], ['parties.expiry_exception_levels', 'L1,L2', 'CORE'],   // Drop 17.2
   ['parties.strict_ids', 'yes', 'CORE'], ['parties.verify_checklist', 'yes', 'CORE'], ['parties.read_documents', 'yes', 'CORE'],   // Drop 17.3
   ['pdf.footer', 'none', 'CORE'], ['pdf.show_bank', 'yes', 'CORE'], ['pdf.invoice_copies', 'original', 'CORE'], ['pdf.terms_sales', 'none', 'CORE'],   // Drop 17.1
