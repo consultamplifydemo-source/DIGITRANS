@@ -34,7 +34,7 @@ function apiEcmImport_(p, user) {
   if (!order.length) throw new DtError('invalid', 'No orders in the file');
   order.forEach(function (k) {
     var rows = groups[k], head = rows[0];
-    if (Store.find('ops.online_order', function (o) { return o.company_id === user.companyId && o.channel === ch && o.ext_order_no === k; }).length) { out.skipped.push({ order: k, why: 'brought in before' }); return; }
+    if (Store.find('ops.online_order', function (o) { return o.company_id === user.companyId && dtNameIs_(o.channel, ch) && dtNameIs_(o.ext_order_no, k); }).length) { out.skipped.push({ order: k, why: 'brought in before' }); return; }
     var lines = [], bad = '';
     rows.forEach(function (r) { var it = dtEcmItem_(user, r.item), q = dtPrNo_(r.qty), pr = dtPrNo_(r.price); if (!it) bad = bad || 'item not found: ' + r.item; else if (!(q > 0) || !(pr > 0)) bad = bad || 'quantity or price missing'; else lines.push({ item_id: it.id, qty: q, amount: Ledger.r2(q * pr) }); });
     if (bad) { out.skipped.push({ order: k, why: bad }); return; }

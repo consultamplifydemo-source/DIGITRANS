@@ -1,6 +1,6 @@
-# Sales app (sales): extract from dd-3.08
+# Sales app (sales): extract from dd-3.09
 
-For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.09 (364 tables). Every table and column name is exactly as in dd-3.09. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
 **In the extract:** 129 tables and 2551 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 235.
 
@@ -16,7 +16,7 @@ Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB
 7. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.09 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |

@@ -516,7 +516,7 @@ var Tx = {
         if (t.cols.some(function (c) { return c.n === 'branch_id'; }) && !('branch_id' in obj) && user) obj.branch_id = user.branchId;
         obj.version = 1; obj.created_by = user ? user.id : ''; obj.updated_by = obj.created_by;
         obj.created_at = now; obj.updated_at = now; obj.tx_id = tx.id;
-        if (typeof dtCapsRow_ === 'function') dtCapsRow_(full, obj);   // Drop 19.80: typed text starts with a capital (Caps.gs)
+        if (typeof dtCapsRow_ === 'function') dtCapsRow_(full, obj, false, user && user.companyId);   // Drop 19.80: typed text starts with a capital (Caps.gs)
         var e = Rules.check(full, obj, null, user, user ? user.modules : { CORE: true }, tx.pending);
         if (e.length) { tx.errors = tx.errors.concat(e); return obj; }
         (tx.ins[full] = tx.ins[full] || []).push(obj);
@@ -525,7 +525,7 @@ var Tx = {
       };
       tx.update = function (full, id, changes, expectVersion) {
         if (Store.leftOut(full)) throw new Error('left_out: ' + full);
-        if (typeof dtCapsRow_ === 'function') changes = dtCapsRow_(full, changes, true);   // Drop 19.80: a copy, the caller's object untouched
+        if (typeof dtCapsRow_ === 'function') changes = dtCapsRow_(full, changes, true, (Store.get(full, id) || {}).company_id || (user && user.companyId));   // Drop 19.80: a copy, the caller's object untouched
         // a row inserted earlier in this save: change the pending insert itself
         var ins = tx.pending(full, id);
         if (ins) { Object.keys(changes).forEach(function (k) { if (['id', 'version', 'created_by', 'created_at', 'tx_id'].indexOf(k) < 0) ins[k] = changes[k]; }); return ins; }
@@ -537,8 +537,11 @@ var Tx = {
         if (!prior && expectVersion !== undefined && expectVersion !== null && expectVersion !== '' && Number(expectVersion) !== Number(before.version)) throw new DtError('changed', 'msg.record_changed');
         var row = {}; Object.keys(before).forEach(function (k) { if (k !== '_row') row[k] = before[k]; });
         var diffB = {}, diffA = {};
+        // parity 26 (full system df14e71 with aa81d0a): a column of a module switched off keeps its old value (Rules.check); leave it out here too,
+        // so the edit log never shows a change that was not written; never a computed column: Rules.check lets the system fill those in
+        var modOff = {}; if (user && user.modules) Config.table(full).cols.forEach(function (c) { if (c.m && !c.std && !c.c && user.modules[c.m] === false) modOff[c.n] = true; });
         Object.keys(changes).forEach(function (k) {
-          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0) return;
+          if (['id', 'created_by', 'created_at', 'version', 'tx_id'].indexOf(k) >= 0 || modOff[k]) return;
           if (String(before[k]) !== String(changes[k])) { diffB[k] = before[k]; diffA[k] = changes[k]; row[k] = changes[k]; }
         });
         if (!Object.keys(diffA).length) return row;

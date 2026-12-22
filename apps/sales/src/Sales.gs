@@ -63,7 +63,7 @@ function dtAddDays_(d, n) { var x = new Date(d); x.setDate(x.getDate() + Number(
 function dtPriceRow_(user, customer, item, qty, gstPct, uom, factor) {
   var lists = [];
   if (customer && customer.price_list_id) lists.push(customer.price_list_id);
-  var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && x.name === 'Standard'; })[0] || Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
+  var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && dtNameIs_(x.name, 'Standard'); })[0] || Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
   if (std && lists.indexOf(std.id) < 0) lists.push(std.id);
   // Drop 9.2.1: a rate for the line's own unit wins; otherwise the base-unit rate × factor (a row in a unit the item does not have counts as base)
   var f = factor || 1, other = uom && uom !== item.base_uom && f !== 1 ? uom : '';
@@ -98,7 +98,7 @@ function dtR4_(n) { return Math.round(Number(n) * 10000) / 10000; }
 function dtPriceFor_(user, customer, itemId, qty) {
   var lists = [];
   if (customer && customer.price_list_id) lists.push(customer.price_list_id);
-  var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && x.name === 'Standard'; })[0] || Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
+  var std = Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId && dtNameIs_(x.name, 'Standard'); })[0] || Store.find('mdm.price_list', function (x) { return x.company_id === user.companyId; })[0];
   if (std && lists.indexOf(std.id) < 0) lists.push(std.id);
   for (var i = 0; i < lists.length; i++) {
     var rows = Store.find('mdm.price_list_item', function (x) { return x.price_list_id === lists[i] && x.item_id === itemId && dtNum_(x.min_qty) <= Math.max(1, qty); })

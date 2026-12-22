@@ -159,6 +159,7 @@ var SETTING_SPEC = {   // Sales app: only the settings this app seeds and reads
   'parties.expired_docs': { group: 'general', kind: 'choice', choices: ['block', 'warn', 'off'], label: 'When a party\'s document has expired: block = no new orders or quotations with them until it is renewed (business already agreed carries on); warn = a warning only; off = nothing' },
   'parties.expiry_remind_days': { group: 'general', kind: 'int', min: 0, max: 180, label: 'Days before a document expires to remind the party and the staff (0 = only on the day)' },
   'parties.expiry_exception_levels': { group: 'general', kind: 'list', choices: ['L1', 'L2', 'L3'], label: 'Levels that may let business with a party carry on although a document has expired (people with the right to decide it)' },
+  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], label: 'Typed text is saved with: first = a capital first letter, all = ALL CAPITALS. With all, the records already here are put in capitals within a few hours; changing back does not undo them' },   // parity 26 (full system 824243b, 21 Dec 2026)
   'parties.read_documents': { group: 'general', kind: 'choice', choices: ['yes', 'no'], label: 'Read the text of uploaded party documents (GST, PAN, cheque) to check them against what was entered: Google Drive reads photos and PDFs inside this account' },
 
 };
@@ -206,6 +207,7 @@ function apiSettingSave_(p, user) {
   if (!r || SETTING_HIDDEN_.test(r.key)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
+  if (typeof dtCapsSetting_ === 'function') v = dtCapsSetting_(r.key, v, dtCapsMode_(user.companyId));   // parity 26 (full system 824243b): wording in capitals
   Tx.run('setting_save', user, function (tx) {
     if (from && from > today) tx.update('cfg.settings', r.id, { next_value: v, next_effective_from: from }, p.version);
     else tx.update('cfg.settings', r.id, { value: v, next_value: '', next_effective_from: '' }, p.version);
