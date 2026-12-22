@@ -170,7 +170,7 @@ function api(action, payload, token, ifStamp) {   // Drop 24.5: ifStamp, the sta
     if (action === 'brand') return { ok: true, data: dtBrand_() };
     if (action === 'help.public') return { ok: true, data: apiHelpPublic_(payload) };
     if (action === 'help.topic' && !token) return { ok: true, data: apiHelpTopic_(payload, null) };   // Drop 18.1: the sign-in topics before sign-in
-    if (String(action).indexOf('portal.') === 0) return { ok: true, data: dtJsonSafe_(dtPortalApi_(action, payload)) };   // invitation links: the token decides
+    if (String(action).indexOf('portal.') === 0) { var pd = dtJsonSafe_(dtPortalApi_(action, payload)); return { ok: true, data: pd, caps: dtCapsMode_((dtCompanyNow_() || {}).id) }; }   // invitation links: the token decides
     if (typeof Archive !== 'undefined') Archive._memo = {};
     if (typeof DT_ASIDE_ !== 'undefined') { DT_ASIDE_ = null; Store._old = null; Store._whole = false; }
     var spec = dtActionSpec_(action);
@@ -453,6 +453,7 @@ function apiMe_(p, user) {
   var tiles = mineT.filter(function (t) { return !t.dept; }).map(function (t) { return { a: t.a, page: t.page, g: t.g || '' }; });
   var cos = Auth.companies(Store.get('mdm.user', user.id)).map(function (c) { return { id: c.id, name: c.trade_name || c.legal_name }; });
   return { id: user.id, name: user.name, lang: user.lang, company: user.companyName, companyId: user.companyId, companies: cos.length > 1 ? cos : [], roles: user.roles, level: user.level,
+    caps: typeof dtCapsMode_ === 'function' ? dtCapsMode_(user.companyId) : 'first',   // 21 Dec 2026: how typed text is kept
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: 'grouped', dashDepts: dashDepts, groups: TILE_GROUPS, waiting: 0, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
     hist: dtHistTablesFor_(user),   // Drop 24: the record screens whose History button shows
     may: {},   // Drop 24: rights the page checks before showing a button (the full system's list holds only vouchers, not in this app)

@@ -50,5 +50,9 @@
   "transfers": {
     "topic": "exits",
     "says": "transfer"
+  },
+  "all_capitals": {
+    "topic": "screens",
+    "says": "in capitals"
   }
 }
