@@ -212,7 +212,7 @@ function apiBankSave_(p, user) {
   if (acc) { row.account_no = Crypto.enc(acc); row.account_no_last4 = acc.slice(-4); }
   Tx.run(old ? 'bank_edit' : 'bank_create', user, function (tx) {
     if (row.is_default_receipt) Store.find('mdm.bank_account', function (b) { return b.company_id === user.companyId && dtBool_(b.is_default_receipt) && (!old || b.id !== old.id); }).forEach(function (b) { tx.update('mdm.bank_account', b.id, { is_default_receipt: false }); });
-    if (old) { var l = Store.get('mdm.ledger', old.ledger_id); if (l && l.name !== name) tx.update('mdm.ledger', l.id, { name: name }); tx.update('mdm.bank_account', old.id, row, p.version); return; }
+    if (old) { var l = Store.get('mdm.ledger', old.ledger_id); if (l && !dtSameText_(l.name, name, user.companyId)) tx.update('mdm.ledger', l.id, { name: name }); tx.update('mdm.bank_account', old.id, row, p.version); return; }
     var type = kind === 'cash' ? 'cash' : 'bank', same = Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && l.ledger_type === type; }).sort(function (a, b) { return String(a.code).localeCompare(String(b.code)); })[0]
       || Store.find('mdm.ledger', function (l) { return l.company_id === user.companyId && (l.ledger_type === 'bank' || l.ledger_type === 'cash'); })[0];
     if (!same) throw new DtError('invalid', 'There is no bank or cash group in the Chart of accounts');

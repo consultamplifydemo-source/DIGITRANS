@@ -31,8 +31,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - **Not here:** customers and sales, HR and payroll, EXIM, finance screens (chart, vouchers, books, GST and TDS returns, bank
   reconciliation, fixed assets, budgets, year end), production, industry modules, tasks and messages, group companies and trading.
 
-## The dictionary is a strict subset of dd-3.08
-- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
+## The dictionary is a strict subset of dd-3.10
+- `tools/dictionary/source/dd-3.10.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
   kept (152 tables; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
@@ -46,7 +46,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   standard library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and
   `EXTRACT.md`. Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` for a
   renamed or dropped column of a tab holding data, run the tests, deploy, run `setupAll()`.
-- **Version:** `pstores-1.3` (13 Dec 2026: cut from dd-3.08; the dashboards' tables `mdm.user_widget`, `cfg.dashboard_widget`, their rights and captions; the Lang 9 `app.` captions now come from the full dictionary, so `captions.json` keeps six; 1.2 was pass 9's 28 `app.` captions, 1.1 pass 8's `app.award_early`), raised once dtstores was installed in the demo
+- **Version:** `pstores-1.4` (22 Dec 2026: cut from dd-3.10; the owner holds `mdm.item_checklist.create` and `.edit` (main 4a20296); the setting `text.capitals` is seeded, not a dictionary row; the R&D captions of dd-3.10 are left out by `text_drop` `rnd`, though the choice lists of kept columns (department D7, number series `rnd_*`, `transaction_schema` rnd) and the action caption `grp_rnd` come with the columns and rows as they are in dd-3.10. 1.3, 13 Dec 2026: cut from dd-3.08; the dashboards' tables `mdm.user_widget`, `cfg.dashboard_widget`, their rights and captions; the Lang 9 `app.` captions now come from the full dictionary, so `captions.json` keeps six; 1.2 was pass 9's 28 `app.` captions, 1.1 pass 8's `app.award_early`), raised once dtstores was installed in the demo
   account with 1.0; run `setupAll()` after deploying. Raise it with every later change of the dictionary.
 
 ## Code differences from the full system
@@ -91,7 +91,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   11 flowcharts, glossary) by `tools/apps/helpcut.js`; the item form has no selling price, MRP, lowest price or sales unit; the
   Company page has the Bank and cash accounts card (moved from the chart of accounts); `Portal.html` serves only the vendor
   and registration pages.
-- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.3`.
+- `Util.gs`: client `pstores`, Drive folder `DigiTrans › pstores`, config `pstores_config`, `DD_VERSION` `pstores-1.4`.
 - **Drops 24.5, 25 and 25.1 (13 Dec 2026, ported from the full system):** lists kept on the device (`CACHE_READS_` without
   `orders.get` and `cq.get`); `Dashboards.gs` keeps the 16 widgets whose screen action is here (Purchase 7, Stores 7, Accounts:
   `acc_payable`, `acc_held_bills`), departments `purchase`, `stores`, `accounts` only (`DASH_DEPTS_`), no Management (the owner
@@ -109,6 +109,7 @@ makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, a
 
 ## Build and deploy
 - **Live: `dtstores` @4, 14 Dec 2026**, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
+- **Parity 26 (22 Dec 2026, branch `parity26-pstores`, not deployed):** main 44526e5 (from b73bdb9). Came: the owner keeps checklists (4a20296; test `ownerchecklist.js` with a job work checklist, as this app has no dispatch); setupAll's marks (238eb41, a846f05, 7664ef0): `SETUP_STEP`, `SETUP_TRAIL`, `healthCheck` shows `setup`, `SETUP_TABS` kept every 25 tabs, `dtUpgrade_`'s tab reads kept until it writes, the capitals of old rows (upgrade step 5) marked `CAPS_EXISTING` = done (test `setupmark.js`); a switched-off module's typed columns left out of `Tx.update` and the edit log, computed ones still written (df14e71 with aa81d0a: `purchase.stock_lot.expiry_warned_on`, EXP; test `modoff.js` on the item master, with a check that a missing module switch row comes back on with setupAll and a second run changes nothing); all capitals (824243b): setting `text.capitals` first | all, `first` seeded in `PS_SETTINGS_`, Caps.gs all-caps rule, the hourly `all_capitals` job, `dtNameIs_`, `dtSameText_`, `dtByNameMap_`, `dtLow_` at this app's call sites (Masters, Import, ClientStock, Common, Group, Seed), Settings codes left as typed, the vendor portal follows `caps` (tests `allcaps.js`, `uiallcaps.js`, `caps.js`). Left out: everything R&D of Drop 26 (91dba5f … e04f8a2, 80e9d76: tiles, department D7, tables, number targets, history, copy and Help of the R&D module; this app has none of it, and the other files those commits touch change only for R&D); seed step 68's module switch rows (this app's `dtUpgrade_` step 2 already adds a missing catalogue module, on); `uimodoff.js` and the employee form's `offCols` (no employee form here); the exit interview, price list, Seconds store, letter template and booking-page parts of the capitals tests (not in this app). Dictionary `pstores-1.4`; run `setupAll()` after deploying.
 - `node tools/build.js` (in this folder) writes `build/src` (git-ignored) from `src`: Help data packed, code and pages minified,
   names never shortened, then the checks run on the built tree (load order, Help, the same answers as `src` in English, Hindi and
   Malayalam, and three page suites). The built tree is 2.57 MB; the build warns above 8,500,000 and refuses above 9,500,000 bytes.
@@ -122,9 +123,9 @@ makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, a
 ## Tests (run in this folder; they use the repo root's `node_modules`)
 - `npm test`: build tests (`tests/build/build.js`, `same.js`, `deploy.js`), the dictionary and cut guards (`pstores.js`,
   `leftout.js`, `loadorder.js`, `calls.js`, `install.js`, `pageactions.js`), the Help, caption and caps guards, the server suites
-  (drop5 … drop1988, `drop214.js` client stock, `sourcingcancel.js`, `reports.js`), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js`).
+  (drop5 … drop1988, `drop214.js` client stock, `sourcingcancel.js`, `reports.js`; parity 26: `ownerchecklist.js`, `setupmark.js`, `modoff.js`, `allcaps.js`), the Excel templates (`imports.js`, `xlsxfile.js`) and the PDF run (`pdfall.js`).
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uipstores.js`, `uipicks.js`, `ui5` … `ui96`, `ui23`,
-  `ui233`, `ui235`, `uireports.js`, `ui214.js` client stock's monthly bill).
+  `ui233`, `ui235`, `uireports.js`, `ui214.js` client stock's monthly bill, `uiallcaps.js` all capitals while typing).
 - `xlsxfile.js` needs `XLSX_LIB` pointing at an `xlsx@0.18.5` package (the sibling `digitrans-purchase/node_modules/xlsx` has
   it); without it it prints SKIPPED and passes.
 - Root `src/`, `tests/` and `tools/` (other than `tools/apps/`) are the full system's; do not change them from here.

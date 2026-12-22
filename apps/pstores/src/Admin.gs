@@ -159,6 +159,7 @@ var SETTING_SPEC = {
   'rfq.weight_delivery': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of delivery time (landed cost still decides)' },   // Drop 19.11
   'rfq.weight_payment': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of payment terms' },
   'rfq.weight_vendor': { group: 'purchase', kind: 'number', min: 0, max: 100, label: 'Quotes, secondary score: weight of the monthly vendor score (all three 0 = not shown)' },
+  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], label: 'Typed text is saved with: first = a capital first letter, all = ALL CAPITALS. With all, the records already here are put in capitals within a few hours; changing back does not undo them' },   // 21 Dec 2026 (main 824243b)
   'pdf.footer': { group: 'documents', kind: 'text', label: 'A line at the foot of every PDF document; none = no line' },
   'pdf.show_bank': { group: 'documents', kind: 'choice', choices: ['yes', 'no'], label: 'Print the bank for receipts on orders, proforma and tax invoices' },
   'pdf.terms_purchase': { group: 'documents', kind: 'text', label: 'Terms printed on purchase orders; none = no terms' },
@@ -294,6 +295,7 @@ function apiSettingSave_(p, user) {
   if (!r || SETTING_HIDDEN_.test(r.key)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
+  if (typeof dtCapsSetting_ === 'function') v = dtCapsSetting_(r.key, v, dtCapsMode_(user.companyId));   // 21 Dec 2026 (main 824243b): wording in capitals
   if (r.key === 'purchase.default_track') {
     var allowed = String(Config.setting(user.companyId, 'purchase.allowed_tracks', 'direct')).split(',');
     if (allowed.indexOf(v) < 0) throw new DtError('invalid', 'invalid', [{ field: r.key, message: 'That track is not in use: add it to the tracks in use first' }]);

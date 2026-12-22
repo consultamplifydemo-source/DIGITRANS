@@ -2,7 +2,7 @@
  "code": "pstores",
  "name": "Purchase & Stores",
  "modules": ["CORE", "C1", "C2", "C4", "C5", "C12", "X1", "X9", "JOB", "SER", "EXP", "WMS", "QC"],
- "text_drop": ["att", "aw", "apt", "bat", "cm", "crm", "crp", "ctr", "dms", "dv", "ecm", "enr", "evt", "ex", "fb", "flt", "frn", "fund", "icn", "jd", "kot", "lend", "loy", "lv", "mkp", "pat", "pay", "pr", "prp", "ps", "qt", "rec", "res", "rnt", "rv", "so", "st", "sv", "tg", "tk", "tn", "tt", "wp", "wst"],
+ "text_drop": ["att", "aw", "apt", "bat", "cm", "crm", "crp", "ctr", "dms", "dv", "ecm", "enr", "evt", "ex", "fb", "flt", "frn", "fund", "icn", "jd", "kot", "lend", "loy", "lv", "mkp", "pat", "pay", "pr", "prp", "ps", "qt", "rec", "res", "rnd", "rnt", "rv", "so", "st", "sv", "tg", "tk", "tn", "tt", "wp", "wst"],
  "text_keep": ["so.again", "so.again_made"],
  "exclude": ["purchase.batch_recall_line"],
  "extra_perms": ["cfg.import", "purchase.registers", "mdm.group"]
