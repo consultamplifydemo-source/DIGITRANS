@@ -38,6 +38,7 @@ function healthCheck() {
   if (!caller || caller !== me) throw new Error('Only the owner of this script may ask');
   var out = { dd: DT.DD_VERSION, sheetDd: '', companies: [], jobs: [] };
   try { out.sheetDd = PropertiesService.getScriptProperties().getProperty('DD_VERSION') || ''; } catch (e) {}   // the dictionary setupAll last copied in
+  try { var pp = PropertiesService.getScriptProperties(); out.setup = { tabs: pp.getProperty('SETUP_TABS') || '', step: pp.getProperty('SETUP_STEP') || '', trail: pp.getProperty('SETUP_TRAIL') || '', doneAt: pp.getProperty('SETUP_DONE_AT') || '' }; } catch (e) {}   // 18 Dec 2026 (main 238eb41): how far setupAll got
   Store.acrossCompanies(function () {
     Store.all('mdm.company').forEach(function (co) {
       var st = {}, led = {}, ser = {};
@@ -182,3 +183,13 @@ function dtRoleOn_(role) { return !role.status || role.status === 'active'; }
  *  api() (triggers, the editor, clasp run) ends with it, as api() does, so no list is taken as up to date while its rows were held back. */
 function dtFlushRenew_() { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } catch (e) {} }
 function dtUnlock_(lock) { try { SpreadsheetApp.flush(); if (typeof Store !== 'undefined') Store.renew(); } finally { lock.releaseLock(); } }   // Drop 24.5: marks renewed once the writes are sent
+
+/** Do two typed texts say the same once saved by the company's rule for capitals (Caps.gs)? */
+function dtSameText_(a, b, companyId) { return typeof dtCapsSame_ === 'function' ? dtCapsSame_(a, b, companyId) : String(a == null ? '' : a).trim() === String(b == null ? '' : b).trim(); }
+/** Names the app looks up by its own spelling (Standard, Quarantine), whatever capitals the company keeps. */
+function dtNameIs_(a, b) { return String(a == null ? '' : a).trim().toLowerCase() === String(b).toLowerCase(); }
+function dtLow_(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+/** A map keyed by names the app looks up in its own spelling, whatever capitals the company keeps (text.capitals = all). */
+function dtByNameMap_() {
+  return new Proxy({}, { get: function (t, k) { return typeof k === 'string' ? t[k.toLowerCase()] : t[k]; }, set: function (t, k, v) { t[k.toLowerCase()] = v; return true; }, has: function (t, k) { return typeof k === 'string' && k.toLowerCase() in t; } });
+}

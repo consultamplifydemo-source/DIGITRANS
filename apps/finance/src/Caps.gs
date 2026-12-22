@@ -107,13 +107,116 @@ function dtCapsColOn_(full, c) {
   var k = full + '.' + c.n; if (k in CAPS_TABLE_) return CAPS_TABLE_[k];
   return CAPS_NAMES_.indexOf(c.n) >= 0;
 }
+/* ---------------- 21 Dec 2026 (main 824243b): all capitals, for a company that wants them ----------------
+ * Setting text.capitals of a company: first (the rule above, for everyone) or all (ABTEC: RAVI KUMAR). With all, every column above is
+ * saved in capitals, and so are the numbers and codes people type (CAPS_ALL_CODES_, CAPS_ALL_TABLE_). E-mails, links, {{placeholders}},
+ * bar codes, UPI ids, logins and secrets stay as typed: capitals would break them. Hindi and Malayalam have no capitals.
+ * CAPS_ALL_NEVER_: lists the app itself supplies and looks up or renames by name, letter wording, and the reporting tables. */
+var CAPS_ALL_CODES_ = ['doc_no', 'vendor_bill_no', 'bill_no', 'challan_no', 'vendor_challan_no', 'vendor_invoice_no', 'batch_no', 'lot_no', 'serial_no',
+  'serial_text', 'serials', 'identifier', 'instrument_no', 'cheque_no', 'reference', 'vehicle_no', 'reg_no', 'registration_no', 'lr_no', 'awb', 'udyam_no',
+  'cin_llpin', 'uan', 'esic_no', 'folio', 'certificate_no', 'licence_no', 'policy_no', 'tds_lower_cert_no', 'port_code', 'sb_no', 'seal_no', 'customer_po',
+  'customer_po_no', 'ext_order_no', 'client_ref', 'sanction_ref', 'bill_ref', 'paid_ref', 'pay_reference', 'payout_ref', 'quote_ref', 'coa_ref', 'report_ref',
+  'weighbridge_ref', 'vendor_ack_ref', 'contract_no', 'vendor_credit_note_no', 'gate_ref', 'employee_code'];
+var CAPS_ALL_TABLE_ = { 'mdm.item.code': true, 'mdm.location.code': true, 'mdm.work_site.code': true, 'fin.open_item.document_no': true, 'purchase.vendor_invoice.invoice_no': true };
+var CAPS_ALL_NEVER_ = ['mdm.role', 'mdm.permission', 'mdm.transaction_type', 'mdm.country', 'mdm.gst_state', 'mdm.uom', 'mdm.tax_code', 'mdm.fiscal_year',
+  'rpt.monthly_fact', 'cfg.module', 'cfg.dashboard_widget'];   // finance: mdm.message_template (letters) is not in this app
+var CAPS_ALL_JSON_ = { 'hr.separation.exit_interview': true };   // answers typed into a form, kept as JSON: the answers, never the names of the questions
+/** Settings that are wording people type and print (the others are codes and numbers); none stays none. */
+var CAPS_ALL_SETTINGS_ = ['pdf.footer', 'pdf.terms_sales', 'pdf.terms_purchase', 'quote.terms', 'book.terms', 'rec.signatory_name', 'rec.signatory_title', 'rec.criteria'];
+/** The text in capitals; an e-mail, a link and a {{placeholder}} inside it stay as typed, and so does JSON. */
+function dtCapAll_(s) {
+  if (typeof s !== 'string' || !s) return s;
+  if (/^\s*[\[{]/.test(s)) { try { JSON.parse(s); return s; } catch (e) {} }
+  return s.split(/(\{\{[^}]*\}\}|\S*@\S+|(?:https?:\/\/|www\.)\S+)/i).map(function (x, i) { return i % 2 ? x : x.toUpperCase(); }).join('');
+}
+function dtCapJson_(s) {
+  try { return JSON.stringify(JSON.parse(s, function (k, v) { return typeof v === 'string' && !/^(yes|no|maybe)$/.test(v) ? dtCapAll_(v) : v; })); } catch (e) { return s; }
+}
+/** all or first, for a company (no company on the row: all only when every company is). */
+function dtCapsMode_(companyId) {
+  if (companyId) return Config.setting(companyId, 'text.capitals', 'first') === 'all' ? 'all' : 'first';
+  var rows = []; Store.acrossCompanies(function () { rows = Store.find('mdm.company', function (c) { return !c.deleted_at; }).map(function (c) { return Config.setting(c.id, 'text.capitals', 'first'); }); });
+  return rows.length && rows.every(function (v) { return v === 'all'; }) ? 'all' : 'first';
+}
+var CAPS_ALL_COLS_ = {};
+/** The columns kept in capitals with text.capitals = all: {column: true}. */
+function dtCapsAllCols_(full) {
+  if (CAPS_ALL_COLS_[full]) return CAPS_ALL_COLS_[full];
+  var out = {}; if (CAPS_NEVER_.indexOf(full) >= 0 || CAPS_ALL_NEVER_.indexOf(full) >= 0) return (CAPS_ALL_COLS_[full] = out);
+  var t; try { t = Config.table(full); } catch (e) { return (CAPS_ALL_COLS_[full] = out); }
+  Object.keys(dtCapsCols_(full)).forEach(function (k) { out[k] = true; });
+  t.cols.forEach(function (c) { if (/^(text|varchar)/.test(String(c.t || '')) && !c.ch && !c.ref && !c.s && (CAPS_ALL_CODES_.indexOf(c.n) >= 0 || CAPS_ALL_TABLE_[full + '.' + c.n])) out[c.n] = true; });
+  return (CAPS_ALL_COLS_[full] = out);
+}
+function dtCapsAllVal_(full, col, v) { return CAPS_ALL_JSON_[full + '.' + col] ? dtCapJson_(v) : dtCapAll_(v); }
+/** Do two typed texts say the same once saved by the company's rule? (a name sent back in small letters is no change) */
+function dtCapsSame_(a, b, companyId) { var f = dtCapsMode_(companyId) === 'all' ? dtCapAll_ : dtCapFirst_; return f(String(a == null ? '' : a).trim()) === f(String(b == null ? '' : b).trim()); }
 /** The values of an insert or a change, capitalised where the column says so (a copy when asked). */
-function dtCapsRow_(full, obj, copy) {
+function dtCapsRow_(full, obj, copy, companyId) {
   if (!obj) return obj;
-  var cols = dtCapsCols_(full), out = copy ? {} : obj;
-  Object.keys(obj).forEach(function (k) { out[k] = cols[k] ? dtCapFirst_(obj[k]) : obj[k]; });
+  var out = copy ? {} : obj, keys = Object.keys(obj), all = dtCapsAllCols_(full), first = dtCapsCols_(full);
+  var hit = keys.some(function (k) { return all[k] && typeof obj[k] === 'string' && obj[k]; });
+  var big = hit && dtCapsMode_(obj.company_id || companyId) === 'all';   // asked only when there is text
+  keys.forEach(function (k) { out[k] = big && all[k] ? dtCapsAllVal_(full, k, obj[k]) : first[k] ? dtCapFirst_(obj[k]) : obj[k]; });
   return out;
 }
+/**
+ * Old records of a company on all capitals, brought in step by the hourly job (jobHourly): every file of a schema (main, years, archive),
+ * one tab at a time under the save lock, at most `ms` a run (the next run goes on where this one stopped, script property CAPS_ALL_AT).
+ * Done once for each dictionary version and set of companies on all (CAPS_ALL_DONE), so rows an upgrade adds follow too. Only the
+ * columns that change are written; the edit log is never touched and says once that it was done.
+ */
+function dtCapsAllJob_(user, ms) {
+  var mode = {}, on = [];
+  Store.acrossCompanies(function () { Store.find('mdm.company', function (c) { return !c.deleted_at; }).forEach(function (c) { mode[c.id] = dtCapsMode_(c.id); if (mode[c.id] === 'all') on.push(c.id); }); });
+  if (!on.length) return 0;
+  var every = on.length === Object.keys(mode).length, props = PropertiesService.getScriptProperties(), key = DT.DD_VERSION + '|' + on.sort().join(',');
+  if (props.getProperty('CAPS_ALL_DONE') === key) return 0;
+  var at = String(props.getProperty('CAPS_ALL_AT') || '').split('#'), from = at[0] === key ? Number(at[1]) || 0 : 0, n = at[0] === key ? Number(at[2]) || 0 : 0;
+  var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), todo = [], start = Date.now(), i;
+  Object.keys(dd.tables).sort().forEach(function (full) {
+    var schema = full.split('.')[0]; if (full !== 'cfg.settings' && !Object.keys(dtCapsAllCols_(full)).length) return;
+    if (schema === 'cfg') { todo.push([full, '']); return; }
+    files.filter(function (f) { return f.schema === schema && f.spreadsheet_id; }).sort(function (a, b) { return String(a.id).localeCompare(String(b.id)); }).forEach(function (f) { todo.push([full, f.spreadsheet_id]); });
+  });
+  for (i = from; i < todo.length; i++) {
+    if (Date.now() - start > (ms || 100000)) break;
+    n += dtCapsAllTab_(todo[i][0], todo[i][1], mode, every, user);
+  }
+  if (i < todo.length) { props.setProperty('CAPS_ALL_AT', key + '#' + i + '#' + n); return n; }
+  props.setProperty('CAPS_ALL_DONE', key); props.setProperty('CAPS_ALL_AT', '');
+  if (n) Tx.run('caps_all', user, function (tx) { tx.log('cfg.settings', (Store.find('cfg.settings', function (x) { return x.key === 'text.capitals' && x.value === 'all'; })[0] || {}).id || '', 'setting', 'Old records put in capitals: ' + n + ' rows'); });
+  return n;
+}
+/** One tab: its rows of companies on all capitals. Returns how many rows changed. */
+function dtCapsAllTab_(full, fileId, mode, every, user) {
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) throw new DtError('busy', 'msg.busy');
+  try {
+    var sh; try { sh = (fileId ? Config.open(fileId) : Config.configSS()).getSheetByName(full.split('.')[1]); } catch (e) { return 0; }
+    if (!sh || sh.getLastRow() < 2) return 0;
+    var v = sh.getDataRange().getValues(), at = {}, cols = dtCapsAllCols_(full), touched = {}, n = 0, now = new Date();
+    v[0].map(String).forEach(function (h, i) { at[h] = i; });
+    var set = function (r, c, x) { if (at[c] == null) return; v[r][at[c]] = x; touched[c] = true; };
+    for (var r = 1; r < v.length; r++) {
+      if (!v[r][0]) continue;
+      var co = at.company_id != null ? String(v[r][at.company_id] || '') : ''; if (co ? mode[co] !== 'all' : !every) continue;
+      var hit = false;
+      if (full === 'cfg.settings') {
+        if (CAPS_ALL_SETTINGS_.indexOf(String(v[r][at.key])) >= 0) ['value', 'next_value'].forEach(function (c) { var x = dtCapsSetting_(v[r][at.key], v[r][at[c]], 'all'); if (x !== v[r][at[c]]) { set(r, c, x); hit = true; } });
+      } else Object.keys(cols).forEach(function (c) { if (at[c] == null) return; var o = v[r][at[c]], x = dtCapsAllVal_(full, c, o); if (x !== o) { set(r, c, x); hit = true; } });
+      if (!hit) continue;
+      n++;
+      if (at.version != null) set(r, 'version', Number(v[r][at.version] || 0) + 1);
+      set(r, 'updated_at', now); if (user) set(r, 'updated_by', user.id);
+    }
+    if (!n) return 0;
+    Object.keys(touched).forEach(function (c) { sh.getRange(2, at[c] + 1, v.length - 1, 1).setValues(v.slice(1).map(function (row) { return [row[at[c]]]; })); });
+    Store.forget(full); if (typeof Archive !== 'undefined') Archive._memo = {};
+    return n;
+  } finally { dtUnlock_(lock); }
+}
+/** A setting's value as the company keeps text. */
+function dtCapsSetting_(key, value, mode) { return mode === 'all' && CAPS_ALL_SETTINGS_.indexOf(String(key)) >= 0 && !/^\s*none\s*$/i.test(String(value)) ? dtCapAll_(value) : value; }
 /** Every live row (all companies, every year file): {table.column: [count, an example]} of values that should start with a capital and do not. */
 function dtCapsScan_() {
   var out = {}, dd = Config.dd();
@@ -126,12 +229,16 @@ function dtCapsScan_() {
 }
 /** Upgrade step 61: old rows in step, in every file of the schema (main, years, archive), one write per tab that changed. */
 function dtCapsExisting_(ctx, log) {
-  var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), n = 0, tabs = 0, start = Date.now();
+  // 18 Dec 2026 (main 7664ef0): once a pass has gone through every tab, it is never run again (new rows are capitalised as they are saved,
+  // dtCapsRow_); it read every tab of every file on every setupAll, up to four minutes, which with the rest went past Google's six.
+  var props = PropertiesService.getScriptProperties(); if (props.getProperty('CAPS_EXISTING') === 'done') return 0;
+  var files = dtReadTab_(Config.configSS().getSheetByName('files')).rows, dd = Config.dd(), n = 0, tabs = 0, start = Date.now(), cut = false;
+  var late = function () { return Date.now() - start > 240000 || (typeof DT_SETUP_T0_ !== 'undefined' && DT_SETUP_T0_ && Date.now() - DT_SETUP_T0_ > 270000); };
   Object.keys(dd.tables).forEach(function (full) {
     var cols = dtCapsCols_(full); if (!Object.keys(cols).length) return;
     var schema = full.split('.')[0], name = full.split('.')[1];
     files.filter(function (f) { return f.schema === schema && f.spreadsheet_id; }).forEach(function (f) {
-      if (Date.now() - start > 240000) return;   // the rest on the next run (setupAll is run again until it changes nothing)
+      if (late()) { cut = true; return; }   // the rest on the next run (setupAll is run again until it changes nothing)
       var sh; try { sh = Config.open(f.spreadsheet_id).getSheetByName(name); } catch (e) { return; }
       if (!sh || sh.getLastRow() < 2) return;
       var rg = sh.getDataRange(), v = rg.getValues(), head = v[0].map(String), at = {}, changed = 0;
@@ -151,5 +258,6 @@ function dtCapsExisting_(ctx, log) {
     });
   });
   if (n) log.push('Capital first letters: ' + n + ' rows in ' + tabs + ' tabs');
+  if (!cut) props.setProperty('CAPS_EXISTING', 'done');
   return n;
 }

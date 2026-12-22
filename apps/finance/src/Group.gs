@@ -154,6 +154,7 @@ function dtGroupTopUp_() {
     'cfg.module_switch': function (r) { return r.module_code; }, 'mdm.number_series': null };
   var fyName = {}; Store.acrossCompanies(function () { return Store.all('mdm.fiscal_year'); }).forEach(function (y) { fyName[y.id] = y.name; });
   cs.slice(1).forEach(function (c) {
+    if (typeof dtSetupMark_ === 'function') dtSetupMark_('group top-up, ' + dtCoName_(c), true);   // 18 Dec 2026 (main 238eb41)
     Store.scope(first.id);
     var sys = Jobs.sysUser(first.id); if (!sys) return;
     var src = {}; Object.keys(keys).forEach(function (t) { src[t] = Store.find(t, function (r) { return r.company_id === first.id; }); });
@@ -162,7 +163,7 @@ function dtGroupTopUp_() {
     var have = {}; Object.keys(keys).forEach(function (t) { have[t] = {}; Store.find(t, function (r) { return r.company_id === c.id; }).forEach(function (r) {
       have[t][t === 'mdm.number_series' ? r.document_type + '|' + fyName[r.fiscal_year_id] : keys[t](r)] = r; }); });
     var fyHere = {}; Store.find('mdm.fiscal_year', function (y) { return y.company_id === c.id; }).forEach(function (y) { fyHere[y.name] = y.id; });
-    var groupHere = {}; Store.find('mdm.ledger_group', function (g) { return g.company_id === c.id; }).forEach(function (g) { groupHere[g.name] = g.id; });
+    var groupHere = dtByNameMap_(); Store.find('mdm.ledger_group', function (g) { return g.company_id === c.id; }).forEach(function (g) { groupHere[g.name] = g.id; });
     var groupName = {}; Store.acrossCompanies(function () { return Store.all('mdm.ledger_group'); }).forEach(function (g) { groupName[g.id] = g.name; });
     var br = (Store.all('mdm.branch')[0] || {}).id || '', ctx = Auth.context(Store.get('mdm.user', sys.id), c, 'setup'), added = 0;
     Tx.run('group_top_up', ctx, function (tx) {

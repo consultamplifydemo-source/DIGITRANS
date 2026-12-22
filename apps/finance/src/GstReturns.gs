@@ -186,12 +186,12 @@ function dtGstR1_(user, cx, period, plain) {
   });
   r.b2csa = Object.keys(r.b2csa).sort().map(function (k) { return r.b2csa[k]; });
   // advances: received this month and not used in it; earlier ones used now
-  var je = {}, jl = {}, rcNo = {}; Store.find('fin.journal_entry', function (e) { return inM(e.posting_date) && (e.source_table === 'fin.receipt' || /^GST on advance /.test(String(e.narration || ''))); }).forEach(function (e) { je[e.id] = e; });
+  var je = {}, jl = {}, rcNo = {}; Store.find('fin.journal_entry', function (e) { return inM(e.posting_date) && (e.source_table === 'fin.receipt' || /^GST on advance /i.test(String(e.narration || ''))); }).forEach(function (e) { je[e.id] = e; });
   Store.find('fin.receipt', function (x) { return dtBool_(x.is_advance); }).forEach(function (x) { rcNo[x.receipt_no] = x; });
   Store.find('fin.journal_line', function (l) { return !!je[l.journal_entry_id]; }).forEach(function (l) { jl[l.id] = l; });
   var adv = { now: {}, old: {} }, done = {};
   Store.find('fin.journal_tax_line', function (t) { return t.direction === 'output' && jl[t.journal_line_id]; }).forEach(function (t) {
-    var l = jl[t.journal_line_id], e = je[l.journal_entry_id], rc = e.source_table === 'fin.receipt' ? Store.get('fin.receipt', e.source_id) : rcNo[String(e.narration).replace(/^GST on advance /, '').split(' ')[0]];
+    var l = jl[t.journal_line_id], e = je[l.journal_entry_id], rc = e.source_table === 'fin.receipt' ? Store.get('fin.receipt', e.source_id) : rcNo[String(e.narration).replace(/^GST on advance /i, '').split(' ')[0]];
     if (!rc || !cx.mine(rc.branch_id)) return;
     var tc = dtTaxCode_(rc.advance_tax_code_id), amt = Ledger.r2(dtNum_(l.credit) - dtNum_(l.debit)), same = inM(rc.receipt_date), pos = String(t.place_of_supply || cx.state), k = pos + '|' + dtNum_(tc.gst_rate), box = adv[same ? 'now' : 'old'];
     var x = box[k] = box[k] || Object.assign({ pos: pos, rt: dtNum_(tc.gst_rate), intra: pos === cx.state }, dtGstZero_());

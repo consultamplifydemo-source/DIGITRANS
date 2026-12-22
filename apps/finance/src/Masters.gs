@@ -161,7 +161,7 @@ function dtKindSame_(name, exceptId) {
 }
 /** The sort order for a kind placed in a group: after the group's last kind; a new group after every other group. */
 function dtKindSort_(group, exceptId) {
-  var all = Store.find('mdm.business_category', function (b) { return b.id !== exceptId; }), mine = all.filter(function (b) { return b.group_name === group; });
+  var all = Store.find('mdm.business_category', function (b) { return b.id !== exceptId; }), mine = all.filter(function (b) { return dtNameIs_(b.group_name, group); });
   if (mine.length) return Math.max.apply(null, mine.map(function (b) { return Number(b.sort_order) || 0; })) + 1;
   var top = Math.max.apply(null, [0].concat(all.map(function (b) { return Number(b.sort_order) || 0; })));
   return (Math.floor(top / 100) + 1) * 100;
@@ -197,7 +197,7 @@ function apiKindSave_(p, user) {
       return;
     }
     var ch = { name: name, group_name: group };
-    if (group !== before.group_name) ch.sort_order = dtKindSort_(group, before.id);
+    if (!dtNameIs_(group, before.group_name)) ch.sort_order = dtKindSort_(group, before.id);
     if (p.active !== undefined) ch.is_active = !!p.active;
     row = tx.update('mdm.business_category', before.id, ch);
   });
@@ -348,8 +348,8 @@ function apiPartySave_(p, user) {
   // without a word and answered Saved: now it is refused on the field.
   if (before && !contactsOnly && !user.can('mdm.party.edit')) {
     var idMsg = 'Only those who keep the parties can change this';
-    if (p.name != null && String(p.name).trim() !== before.name) errs.push({ field: 'name', message: idMsg });
-    if (p.legal_name != null && (String(p.legal_name).trim() || String(p.name || before.name).trim()) !== dtPartyLegal_(before)) errs.push({ field: 'legal_name', message: idMsg });
+    if (p.name != null && !dtSameText_(p.name, before.name, before.company_id)) errs.push({ field: 'name', message: idMsg });
+    if (p.legal_name != null && !dtSameText_(String(p.legal_name).trim() || p.name || before.name, dtPartyLegal_(before), before.company_id)) errs.push({ field: 'legal_name', message: idMsg });
     if (p.party_type && p.party_type !== before.party_type) errs.push({ field: 'party_type', message: idMsg });
     if (gst !== String(before.gstin || '')) errs.push({ field: 'gstin', message: idMsg });
     if (pan && dtKeyHash_(pan) !== before.pan_hash) errs.push({ field: 'pan', message: idMsg });
@@ -387,7 +387,7 @@ function apiPartySave_(p, user) {
     var party;
     if (contactsOnly) party = { id: before.id };
     else if (before) {
-      if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || before.name !== ch.name || dtPartyLegal_(before) !== ch.legal_name)) ch.verification = 'unverified';
+      if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || !dtSameText_(before.name, ch.name, before.company_id) || !dtSameText_(dtPartyLegal_(before), ch.legal_name, before.company_id))) ch.verification = 'unverified';
       if (!user.can('mdm.party.edit')) ch = dtPick_(ch, ['primary_phone', 'primary_email', 'business_category_id']);   // identity stays with Accounts and Sales managers
       party = tx.update('mdm.party', before.id, ch, p.version);
       party.id = before.id;
@@ -677,7 +677,7 @@ function apiItemSave_(p, user) {
     if (!hsnRow) {
       tx.insert('mdm.hsn_sac', { code: hsn, kind: service ? 'sac' : 'hsn', description: 'Added with item ' + String(p.name).trim() + ' (check the official description)', tax_code_id: p.tax_code_id, rate_status: 'proposed' });
     }
-    var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && c.name === (service ? 'Services' : 'General goods'); })[0] || {}).id;
+    var cat = p.item_category_id || (before0 && before0.item_category_id) || (Store.find('mdm.item_category', function (c) { return c.company_id === user.companyId && dtNameIs_(c.name, service ? 'Services' : 'General goods'); })[0] || {}).id;
     if (!cat) throw new DtError('invalid', 'invalid', [{ field: 'item_category_id', message: 'Pick a category' }]);
     var ch = { name: String(p.name).trim(), description: p.description || '', kind: service ? 'service' : 'goods', item_type: itemType,
       item_category_id: cat, base_uom: p.base_uom, barcode: p.barcode === undefined && before0 ? (before0.barcode || '') : String(p.barcode || '').trim(), status: p.status || 'active',   // Drop 19.14: kept when not sent

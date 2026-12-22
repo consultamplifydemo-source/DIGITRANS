@@ -125,6 +125,7 @@ function apiAccessSave_(p, user) {
 // ---------------------------------------------------------------- settings (configuration sheets)
 /** How each setting is shown and checked. Settings not listed here are shown as plain text. */
 var SETTING_SPEC = {   // finance: only the settings of this app's screens and jobs
+  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], label: 'Typed text is saved with: first = a capital first letter, all = ALL CAPITALS. With all, the records already here are put in capitals within a few hours; changing back does not undo them' },   // 21 Dec 2026 (main 824243b)
   'cash.payment_limit': { group: 'payments', kind: 'amount', label: 'Cash payment limit to one party in a day (₹)' },
   'bank.overdraw': { group: 'payments', kind: 'choice', choices: ['off', 'warn', 'block'], label: 'Bank and cash: a payment that takes an account beyond its overdraft or cash credit limit (or below nil when it has none)' },   // Drop 19.13
   'pdf.footer': { group: 'documents', kind: 'text', label: 'A line at the foot of every PDF document; none = no line' },
@@ -228,6 +229,7 @@ function apiSettingSave_(p, user) {
   if (!r || SETTING_HIDDEN_.test(r.key)) throw new DtError('not_found', 'Not found');
   if (dtBool_(r.locked_by_digitrans) && !user.isDigiTrans) throw new DtError('no_access', 'This setting is locked by DigiTrans');
   var v = dtCheckSetting_(r.key, p.value), from = p.from ? dtDay_(p.from) : null, today = dtDay_();
+  if (typeof dtCapsSetting_ === 'function') v = dtCapsSetting_(r.key, v, dtCapsMode_(user.companyId));   // 21 Dec 2026 (main 824243b): wording in capitals
   Tx.run('setting_save', user, function (tx) {
     if (from && from > today) tx.update('cfg.settings', r.id, { next_value: v, next_effective_from: from }, p.version);
     else tx.update('cfg.settings', r.id, { value: v, next_value: '', next_effective_from: '' }, p.version);
