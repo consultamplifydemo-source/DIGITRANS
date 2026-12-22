@@ -6,8 +6,8 @@ const SRC = (process.env.DT_SRC ? path.resolve(process.env.DT_SRC) : path.join(_
 // Drop 19.80 pass 4: CAPS_AUDIT=<file> records saved values that start with a small letter in a free-text column the rule leaves alone
 if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
   const capsOrig = dtCapsRow_;
-  global.dtCapsRow_ = function (full, obj, copy) {
-    const out = capsOrig(full, obj, copy);
+  global.dtCapsRow_ = function (full, obj, copy, companyId) {
+    const out = capsOrig(full, obj, copy, companyId);
     try { const t = Config.table(full); Object.keys(obj || {}).forEach(k => { const c = t.cols.find(x => x.n === k); if (!c || !/^(text|varchar)/.test(c.t) || c.ch || c.ref || c.s || dtCapsColOn_(full, c)) return; const v = out[k]; if (typeof v === 'string' && /^[\s"'(]*[a-z]/.test(v)) fs.appendFileSync(process.env.CAPS_AUDIT, JSON.stringify([full + '.' + k, v.slice(0, 80)]) + '\n'); }); } catch (e) {}
     return out;
   };
@@ -16,6 +16,8 @@ if (process.env.CAPS_AUDIT && typeof dtCapsRow_ === 'function') {
 if (!process.env.DT_DOCS) { const s0 = Store.find('cfg.settings', x => x.key === 'parties.require_documents')[0]; if (s0) Store.apply('cfg.settings', [], [{ id: s0.id, row: Object.assign({}, s0, { value: 'no' }) }]); }
 // Drop 17.3: the entry checks, Accounts' checklist and reading the files are switched off for the older tests (drop173 switches them on).
 if (!process.env.DT_PV) ['parties.strict_ids', 'parties.verify_checklist', 'parties.read_documents'].forEach(k => { const s1 = Store.find('cfg.settings', x => x.key === k)[0]; if (s1) Store.apply('cfg.settings', [], [{ id: s1.id, row: Object.assign({}, s1, { value: 'no' }) }]); });
+// 21 Dec 2026: DT_CAPS_ALL=1 runs a test with every company on all capitals (text.capitals = all), to find names and codes the code compares by spelling
+if (process.env.DT_CAPS_ALL) Store.find('cfg.settings', x => x.key === 'text.capitals').forEach(s2 => Store.apply('cfg.settings', [], [{ id: s2.id, row: Object.assign({}, s2, { value: 'all' }) }]));
 // HR app: the full system's tests switch modules on as it starts them off. Here the 11 modules (CORE C1 C2 C5 C7 C8 C12 PRF TRN WFP FBK) start on and
 // the others do not exist, so a switch of a module that is missing or already as asked is left out; when nothing is left the
 // current state is answered, as the server would after an apply.

@@ -225,6 +225,34 @@ out by the screen's own code, every table read once; no sealed value in any colu
   gets the two tables, the dictionary, captions and seven dashboard defaults, loses no row, and a second run writes nothing (checked by
   hand for this port).
 
+## Parity with main 44526e5 (22 Dec 2026; dictionary unchanged, still hr-1.2)
+- **setupAll fits in six minutes** (main 238eb41, a846f05, 7664ef0): `dtSetupMark_` keeps script properties `SETUP_STEP` and
+  `SETUP_TRAIL` as setupAll goes (`healthCheck` shows them with `SETUP_TABS` and `SETUP_DONE_AT` as `setup`); the tabs checked are
+  saved every 25 tabs; `dtUpgrade_` reads a tab once until it writes to it (67 reads to 64 here: the HR upgrade is short); upgrade step
+  8 (capital first letters of old rows, the full system's step 61) is marked done once a pass has gone through every tab
+  (`CAPS_EXISTING`) and stops on setup's own clock. Test `setupmark.js`.
+- **Fields of a switched-off module** (main df14e71 with aa81d0a, never the first alone): `Tx.update` leaves a column of a module off
+  out of the change and the edit log, but never a computed one (an employee's `exit_date` is still written with C7 off);
+  `hr.lookups` sends `offCols` (`dtOffCols_`) and the employee form hides those fields (`efHideOff`). Tests `modoff.js`,
+  `uimodoff.js`.
+- **All capitals for a company that wants them** (main 824243b): setting `text.capitals` (first | all, default first, Settings ›
+  general; seeded through `SA_SETTINGS_`); `Caps.gs`'s all-capitals block with its lists cut to this app's dictionary
+  (`CAPS_ALL_CODES_`, `CAPS_ALL_TABLE_` `mdm.work_site.code`, `CAPS_ALL_NEVER_`, `CAPS_ALL_JSON_` exit interview answers,
+  `CAPS_ALL_SETTINGS_` `rec.signatory_name`, `rec.signatory_title`, `rec.criteria`); `me.caps` and the portal's answers tell the
+  pages (Index.html and Portal.html type in capitals; Settings, sign-in and change-PIN are left as typed). Old records are converted
+  by job step `all_capitals` in **`jobDispatcher`** (every 15 minutes, at most 60 s a run), as this app has no hourly job (RH3).
+  Names compared without case (`dtSameText_`, `dtNameIs_`, `dtLow_`, `dtByNameMap_` in Util.gs): the designation rename log
+  (Hr.gs), the bank ledger rename (Common.gs), ledger groups looked up by name in `dtUpgrade_` and `dtGroupTopUp_`, a
+  statutory filing's reference (Statutory.gs), a review's Overall line (Index.html). Help what-if on screens and `jobs.json` in three
+  languages. Tests `allcaps.js`, `uiallcaps.js` (the employee form and the outside interviewer's page), `caps.js` (the done mark).
+- **Module switch rows:** the full system's seed step 68 is not ported; this app's upgrade step 2 already adds a missing catalogue
+  module's row, on. `setupmark.js` checks that PRF, TRN, WFP and FBK come back on after their rows are removed, and that a second run
+  changes nothing.
+- **Left out:** Drop 26 (R&D: Rnd.gs, RndRegs.gs, module RND, department D7, roles RND_*, schema rnd, registers 14.xx, its Help and
+  glossary, seed step 68) and 4a20296 (the Owner's checklist rights: this app has no `mdm.item_checklist`). The dictionary stays
+  hr-1.2 from dd-3.08: dd-3.09 and dd-3.10 change only checklist rights and R&D, none of it in this app. Run `setupAll()` once after
+  deploying, for the `text.capitals` setting row.
+
 ## Install and seed
 - **dtpeople** (12 Dec 2026) is the first system: DigiTrans › dtpeople in the demo Google account, `.clasp.dtpeople.json`, in
   `tools/deploy.js`'s `SYSTEMS`. For another one: make a Google account for it, make the folder `DigiTrans › <code>` (small letters and
@@ -244,7 +272,7 @@ out by the screen's own code, every table read once; no sealed value in any colu
   2023-24 and 2024-25 for arrears), `SA_ONBOARDING_` (19); two bank accounts (cash, and a current account "[BANK NAME]"), one job
   designation per job role, departments D1–D6, GST states and countries. Every module is switched on. `install.js` greps the kept
   code for every ledger setting, setting key and number series it reads and fails on one not seeded.
-- **Jobs kept:** `jobDispatcher` (every 15 minutes): recovery. `jobNightly`: recovery, year_files (1 April), then per company
+- **Jobs kept:** `jobDispatcher` (every 15 minutes): recovery, all_capitals (22 Dec 2026). `jobNightly`: recovery, year_files (1 April), then per company
   settings, period_end (the next financial year), hr_moves_exits, attendance, recruitment, leave, exits, transfers, integrity,
   archive; then backup. No `jobHourly` (RH3: its only step was approval reminders).
 
@@ -270,12 +298,12 @@ out by the screen's own code, every table read once; no sealed value in any colu
   `pageactions.js`), the Help, caption and caps guards (`help`, `help802`, `helpaudit`, `helpfull`, `helpflow`, `captions`, `caps`,
   `helpwords`), the server suites ported from the full system (`flow.js`, drop8, drop81, drop82, drop822, drop823, drop83, drop84,
   drop85, drop861, drop862, drop1021, drop125, drop177b, drop1710, drop1962, drop1967, drop1973, drop1990, drop201–drop207, drop222,
-  drop239, drop245a, drop245, drop25a, drop25, drop25c, `auditbreak.js`; each check of another department removed with a comment, every changed figure explained in
+  drop239, drop245a, drop245, drop25a, drop25, drop25c, `setupmark.js`, `modoff.js`, `allcaps.js`, `auditbreak.js`; each check of another department removed with a comment, every changed figure explained in
   `.superpowers/sdd/plan-hr/task-6-report.md`), `reports.js` (16.01–16.10 by hand against the screens' own actions, and refusals),
   the Excel templates (`imports.js`, `xlsxfile.js`).
 - `npm run test:ui`: the page suites in Playwright against the simulator (`uihr.js`, ui8, ui81, ui82, ui823, ui83, ui84 (renders
   `Portal.html`), ui85, ui861, ui862, ui1021, ui125, ui1947, ui1949, ui1990, `uiorg.js`, ui802 (Help in Hindi and Malayalam),
-  `uireports.js`, ui245, ui25); each exits 1 on a failed check. Screenshots go next to the tests (or to `SHOTS`) and are git-ignored.
+  `uireports.js`, ui245, ui25, uimodoff, uiallcaps); each exits 1 on a failed check. Screenshots go next to the tests (or to `SHOTS`) and are git-ignored.
 - `npm run test:crawl`: over the app's data sets `hrdata.js` and `hrdata2.js`, `opencrawl.js --fail` (every tile opens in one
   round), `gatecrawl.js pass2` (no save button active before a change), `buttoncrawl.js` (every button as the DigiTrans account
   and every role) and `capscrawl.js`; each exits 1 on findings.
