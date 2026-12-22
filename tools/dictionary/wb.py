@@ -7301,6 +7301,9 @@ UI_TEXT = [
  ("rnd.s_skipped","Skipped","छोड़ा गया","ഒഴിവാക്കി"),
  ("rnd.s_stopped","Stopped","बंद","നിർത്തി"),
  ("rnd.s_testing","Being tested","जाँच जारी","പരിശോധനയിൽ"),
+ # 22 Dec 2026: the choices of the setting text.capitals (opt.first is First half, opt.all is Everything)
+ ("opt.capital_first_letter","Capital first letter","पहला अक्षर बड़ा (Capital)","ആദ്യ അക്ഷരം വലുത് (Capital)"),
+ ("opt.all_capitals","ALL CAPITALS","सभी अक्षर बड़े (ALL CAPITALS)","എല്ലാം വലിയ അക്ഷരം (ALL CAPITALS)"),
  ("rnd.s_trials","Trials","परीक्षण जारी","പരീക്ഷണങ്ങൾ നടക്കുന്നു"),
  ("rnd.shelf_flag","A mandatory check failed in a shelf-life study","शेल्फ़ लाइफ़ अध्ययन में एक ज़रूरी जाँच फ़ेल हुई","ഷെൽഫ് ലൈഫ് പഠനത്തിൽ നിർബന്ധിത പരിശോധന പരാജയപ്പെട്ടു"),
  ("rnd.skip","Skip","छोड़ें","ഒഴിവാക്കുക"),

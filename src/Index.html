@@ -3618,12 +3618,12 @@ function drawSettings() {
     var rows = d.settings.filter(function (x) { return x.group === g[0]; }); if (!rows.length) return;
     html += '<div class="card"><b class="row">' + ms(g[1]) + esc(T('settings.' + g[0], g[2])) + '</b>' + rows.map(function (x) {
       var i = d.settings.indexOf(x), dis = x.locked ? ' disabled' : '', input;
-      if (x.kind === 'choice') input = '<select id="sv' + i + '"' + dis + '>' + x.choices.map(function (c) { return '<option value="' + c + '"' + (c === x.value ? ' selected' : '') + '>' + esc(opt(c)) + '</option>'; }).join('') + '</select>';
+      if (x.kind === 'choice') input = '<select id="sv' + i + '"' + dis + '>' + x.choices.map(function (c) { return '<option value="' + c + '"' + (c === x.value ? ' selected' : '') + '>' + esc(opt((x.words || {})[c] || c)) + '</option>'; }).join('') + '</select>';
       else if (x.kind === 'list') { var cur = String(x.value).split(','); input = '<span class="chips" id="sv' + i + '" role="group">' + x.choices.map(function (c) { return '<button type="button" data-v="' + c + '" class="' + (cur.indexOf(c) >= 0 ? 'on' : '') + '" onclick="this.classList.toggle(\'on\')"' + dis + '>' + esc(opt(c)) + '</button>'; }).join('') + '</span>'; }
       else input = '<input id="sv' + i + '" value="' + esc(x.value) + '"' + (x.kind === 'time' ? ' type="time"' : x.kind === 'text' ? '' : ' inputmode="decimal"') + dis + '>';
       return '<div class="line" data-f="' + esc(x.key) + '"' + (x.changedBy ? ' data-ch="1"' : '') + '><label class="f">' + esc(x.label) + (x.locked ? ' ' + ms('lock', 'font-size:16px') : '') + input + '</label>' +
         (x.changedBy ? '<span class="muted">' + ms('edit_note', 'font-size:16px') + ' ' + esc(chT.replace('{who}', x.changedBy).replace('{when}', fdate(x.changedAt))) + '</span>' : '') +
-        (x.next ? '<span class="chip on">' + ms('schedule', 'font-size:16px') + ' ' + esc(x.next) + ' · ' + esc(T('settings.from', 'From')) + ' ' + fdate(x.from) + '</span>' : '') +
+        (x.next ? '<span class="chip on">' + ms('schedule', 'font-size:16px') + ' ' + esc(x.kind === 'choice' ? opt((x.words || {})[x.next] || x.next) : x.next) + ' · ' + esc(T('settings.from', 'From')) + ' ' + fdate(x.from) + '</span>' : '') +
         (x.locked ? '' : '<div class="row"><label class="f grow" style="flex-direction:row;align-items:center;gap:8px"><span class="muted">' + esc(T('settings.from', 'From')) + '</span><input id="sf' + i + '" type="date" min="' + today() + '" style="flex:1"></label>' +
           '<button class="btn" style="min-height:44px" onclick="saveSetting(' + i + ')">' + ms('check_circle') + esc(I('save').caption) + '</button></div>') + '</div>';
     }).join('') + '</div>';

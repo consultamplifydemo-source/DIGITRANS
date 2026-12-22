@@ -24,6 +24,7 @@ check('nothing to convert while no company is on all', dtCapsAllJob_(Jobs.sysUse
 // ---------- on, by the Settings page
 const s0 = ok(api('settings.list', {}, dt), 'sl').settings.find(x => x.key === 'text.capitals');
 check('Settings shows it with its two choices', s0 && s0.choices.join() === 'first,all' && s0.group === 'general', s0);
+check('each choice has its own words, not First half and Everything', s0.words.first === 'capital_first_letter' && s0.words.all === 'all_capitals', s0.words);
 ok(api('settings.save', { key: 'text.capitals', version: s0.version, value: 'all' }, dt), 'on');
 check('the page is told (me.caps = all)', ok(api('me', {}, dt), 'me').caps === 'all');
 const i2 = save({ name: 'hex nut m10', code: 'nut-10', barcode: 'xYz789' }, 'item2'), r2 = Store.get('mdm.item', i2.id);

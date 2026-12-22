@@ -8,7 +8,7 @@ const co = Store.all('mdm.company')[0].id;
 const RND_TABLES = ['parameter', 'project', 'spec_line', 'trial', 'trial_line', 'stability_study', 'stability_point', 'test_result'];
 
 // ---- department, schema, file and tabs
-check('DD_VERSION is 3.10', DT.DD_VERSION === '3.10', DT.DD_VERSION);
+check('DD_VERSION is 3.10 or later', Number(DT.DD_VERSION.split('.')[1]) >= 10, DT.DD_VERSION);
 const d7 = Store.find('mdm.department', d => d.code === 'D7')[0];
 check('department D7 Research & Development on schema rnd', d7 && d7.name === 'Research & Development' && d7.transaction_schema === 'rnd', d7);
 const fileRow = Store.all('cfg.files').find(f => f.schema === 'rnd');

@@ -180,7 +180,7 @@ var SETTING_SPEC = {
   'sla.to': { group: 'sales', kind: 'text', label: 'Tickets: work ends at' },
   'ticket.close_days': { group: 'sales', kind: 'int', min: 0, max: 90, label: 'Tickets: close a solved one after (days), 0 = never by itself' },
   'commission.who': { group: 'sales', kind: 'choice', choices: ['maker', 'salesperson'], label: 'Commission: a sale belongs to who made the order, or to the salesperson of the customer' },
-  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], label: 'Typed text is saved with: first = a capital first letter, all = ALL CAPITALS. With all, the records already here are put in capitals within a few hours; changing back does not undo them' },   // 21 Dec 2026
+  'text.capitals': { group: 'general', kind: 'choice', choices: ['first', 'all'], words: { first: 'capital_first_letter', all: 'all_capitals' }, label: 'Typed text is saved with. With all capitals, the records already here are put in capitals within a few hours; changing back does not undo them' },   // 21 Dec 2026
   'pdf.footer': { group: 'documents', kind: 'text', label: 'A line at the foot of every PDF document; none = no line' },
   'pdf.show_bank': { group: 'documents', kind: 'choice', choices: ['yes', 'no'], label: 'Print the bank for receipts on orders, proforma and tax invoices' },
   'pdf.invoice_copies': { group: 'documents', kind: 'choice', choices: ['original', 'three'], label: 'Tax invoice PDF: original only, or original, duplicate and triplicate' },
@@ -393,7 +393,7 @@ function apiSettings_(p, user) {
     var by = Number(x.version) > 1 && people[x.updated_by] ? x.updated_by : '';   // Drop 19.54: last changed by a person here (not an upgrade or the DigiTrans account)
     var sp = SETTING_SPEC[x.key] || { group: String(x.key).split('.')[0], kind: 'text', label: x.key };
     if (dtSettingHidden_(user.partsOff, x.key, sp.group)) return null;   // Drop 22: settings of parts that are off are left out
-    return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, label: sp.label,
+    return { key: x.key, version: x.version, value: x.value, next: x.next_value || '', from: x.next_effective_from || '', group: sp.group, kind: sp.kind, choices: sp.choices || null, words: sp.words || null, label: sp.label,
       locked: dtBool_(x.locked_by_digitrans) && !user.isDigiTrans, changedBy: by ? names[by] : '', changedAt: by ? x.updated_at : '' };
   }).filter(Boolean).sort(function (a, b) { return a.group.localeCompare(b.group) || a.label.localeCompare(b.label); });
   return { settings: rows, canLimits: user.can('mdm.authority_rule.edit') };

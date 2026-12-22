@@ -43,5 +43,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   k.expect('booking page: the name shows in capitals', await typeIn('#b_name', 'sara khan') === 'SARA KHAN');
   k.expect('booking page: the e-mail stays', await typeIn('#b_email', 'sara@mail.in') === 'sara@mail.in');
   fs.unlinkSync(f);
+  // 22 Dec 2026: the setting's choices in their own words, not First half and Everything
+  await k.p.setViewportSize({ width: 390, height: 844 }); await k.signIn('digitrans.admin', '730519'); await k.go('settings', 1500);
+  const words = () => k.p.$$eval('.line[data-f="text.capitals"] select option', o => o.map(x => x.textContent));
+  k.expect('Settings: Capital first letter, ALL CAPITALS', (await words()).join('|') === 'Capital first letter|ALL CAPITALS', (await words()).join('|'));
+  k.expect('Settings: the pick list elsewhere still says Everything', (await k.p.$$eval('.line[data-f="pick.required"] select option', o => o.map(x => x.textContent))).indexOf('Everything') >= 0);
   await k.done();
 })();
