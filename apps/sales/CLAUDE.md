@@ -155,7 +155,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   (overdue customers), integrity, archive. `jobHourly`: approval_reminders.
 
 ## Build and deploy
-- **Live: `dtsales` @2, 14 Dec 2026**, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
+- **Live: `dtsales` @3, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` still to run in its editor. In the demo Google account, default clasp login.
+- Before: `dtsales` @2, 14 Dec 2026, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
 - `node tools/build.js` (in this folder) writes `build/src` (git-ignored) from `src`: Help data packed, code and pages minified,
   names never shortened, then the checks run on the built tree (load order, Help, the same answers as `src` in English, Hindi and
   Malayalam, and three page suites: `uisales.js`, `ui4.js`, `ui162.js`). The built tree is 1.81 MB; the build warns above

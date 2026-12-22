@@ -277,7 +277,8 @@ out by the screen's own code, every table read once; no sealed value in any colu
   archive; then backup. No `jobHourly` (RH3: its only step was approval reminders).
 
 ## Build and deploy
-- **Live: `dtpeople` @2, 14 Dec 2026**, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
+- **Live: `dtpeople` @3, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` still to run in its editor. In the demo Google account, default clasp login.
+- Before: `dtpeople` @2, 14 Dec 2026, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
 - `node tools/build.js` (in this folder) writes `build/src` (git-ignored) from `src`: Help data packed, code and pages minified,
   names never shortened, `Portal.html`'s template scriptlets kept byte for byte, then the checks run on the built tree (load order,
   Help, the same answers as `src` in English, Hindi and Malayalam, and three page suites: `uihr.js` (with the built `Portal.html`),
