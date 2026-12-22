@@ -119,12 +119,12 @@ var CAPS_ALL_CODES_ = ['doc_no', 'vendor_bill_no', 'bill_no', 'challan_no', 'ven
   'cin_llpin', 'uan', 'esic_no', 'folio', 'certificate_no', 'licence_no', 'policy_no', 'tds_lower_cert_no', 'port_code', 'sb_no', 'seal_no', 'customer_po',
   'customer_po_no', 'ext_order_no', 'client_ref', 'sanction_ref', 'bill_ref', 'paid_ref', 'pay_reference', 'payout_ref', 'quote_ref', 'coa_ref', 'report_ref',
   'weighbridge_ref', 'vendor_ack_ref', 'contract_no', 'vendor_credit_note_no', 'gate_ref', 'employee_code'];
-var CAPS_ALL_TABLE_ = { 'mdm.item.code': true, 'mdm.location.code': true, 'mdm.work_site.code': true, 'fin.open_item.document_no': true, 'purchase.vendor_invoice.invoice_no': true };
+var CAPS_ALL_TABLE_ = { 'mdm.item.code': true, 'mdm.location.code': true, 'fin.open_item.document_no': true };   // sales: the full system's work sites and vendor invoices are not in this app
 var CAPS_ALL_NEVER_ = ['mdm.role', 'mdm.permission', 'mdm.transaction_type', 'mdm.country', 'mdm.gst_state', 'mdm.uom', 'mdm.tax_code', 'mdm.fiscal_year',
-  'mdm.message_template', 'rpt.monthly_fact', 'cfg.module', 'cfg.dashboard_widget'];
-var CAPS_ALL_JSON_ = { 'hr.separation.exit_interview': true };   // answers typed into a form, kept as JSON: the answers, never the names of the questions
+  'cfg.module', 'cfg.dashboard_widget'];   // sales: the full system's message templates and reporting tables are not in this app
+var CAPS_ALL_JSON_ = {};   // answers typed into a form, kept as JSON (the full system's exit interview; none in this app)
 /** Settings that are wording people type and print (the others are codes and numbers); none stays none. */
-var CAPS_ALL_SETTINGS_ = ['pdf.footer', 'pdf.terms_sales', 'pdf.terms_purchase', 'quote.terms', 'book.terms', 'rec.signatory_name', 'rec.signatory_title', 'rec.criteria'];
+var CAPS_ALL_SETTINGS_ = ['pdf.footer', 'pdf.terms_sales', 'quote.terms'];   // sales: the wording settings this app has
 /** The text in capitals; an e-mail, a link and a {{placeholder}} inside it stay as typed, and so does JSON. */
 function dtCapAll_(s) {
   if (typeof s !== 'string' || !s) return s;
