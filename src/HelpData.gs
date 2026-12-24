@@ -2657,7 +2657,7 @@ var HELP_TOPICS = [
     sum: 'Everything waiting for you to check, under a heading for each kind: parties, item tax rates, GST rates of HSN/SAC codes, employee bank details, tax declarations. You see only the headings you may check; every check is recorded against you.',
     steps: [
       ['Open the list', 'Tap Verify. Under Parties, the parties waiting are listed with who added them and any missing documents; the other headings list items, codes, bank details and declarations waiting, each with Open and, where it can be done there, its check button.'],
-      ['Check the documents', 'Open each document with Retrieve and compare it with the details. Under each, The file shows what was read from it; tick each check: the name, the right document, the number, the GST portal, the bank details. What the file showed already is ticked: still look.'],
+      ['Check the documents', 'Retrieve opens a document beside the details that were entered: compare the two and tick its checks there, or on the page. Under each, The file shows what was read from it; tick each check: the name, the right document, the number, the GST portal, the bank details. What the file showed already is ticked: still look.'],
       ['Verify', 'Tap Verify once every check is ticked. A vendor can then be ordered from once Purchase approves it.']
     ],
     ifs: [

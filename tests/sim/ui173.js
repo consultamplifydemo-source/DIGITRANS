@@ -42,6 +42,23 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const pre = await p.$$eval('.pvck', a => a.filter(c => c.checked).map(c => c.dataset.k));
   expect('what the file showed is ticked in advance', pre.includes('number') && pre.includes('bank') && pre.includes('name') && !pre.includes('portal') && !pre.includes('details'));
   expect('checklist fits the phone', await fits()); await shot('3');
+  // Retrieve shows what was entered with its checks beside the document
+  const GC = Store.find('mdm.party_document', d => d.party_id === mt.id && d.doc_kind === 'gst_certificate' && d.status === 'active')[0].id;
+  await p.setViewportSize({ width: 1366, height: 768 }); await p.evaluate(id => pvDoc(0, id), GC); await wait();
+  const L = await p.locator('.pvleft').boundingBox(), R = await p.locator('.pvright').boundingBox(), m = await p.innerText('.pvleft');
+  expect('Retrieve: the details on the left, the document on the right', L.x + L.width <= R.x && R.width > L.width && await p.isVisible('.pvright iframe'));
+  expect('…with what was entered', m.includes(G) && m.includes('Malabar Traders') && m.includes('Address') && m.includes('Kerala'));
+  await p.check('.pvmk[data-k="genuine"]'); await p.screenshot({ path: path.join(OUT, 'ui173-r1.png') });
+  await p.click('.pvleft button:has-text("Done")');
+  expect('a check ticked there is ticked on the page', await p.evaluate(id => document.querySelector('.pvck[data-doc="' + id + '"][data-k="genuine"]').checked, GC) && !(await p.$('#modal')));
+  await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(id => pvDoc(0, id), GC); await wait();
+  expect('Retrieve fits the phone, the document first', await fits() && (await p.locator('.pvright').boundingBox()).y < (await p.locator('.pvleft').boundingBox()).y && await p.isChecked('.pvmk[data-k="genuine"]'));
+  await p.screenshot({ path: path.join(OUT, 'ui173-r2.png') }); await p.evaluate(() => closeModal());
+  await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 900, 600); g.fillStyle = '#123'; g.font = '40px sans-serif'; g.fillText('CANCELLED CHEQUE (sample)', 60, 120); window.__call = call; const u = c.toDataURL('image/jpeg'); call = function (a, q, f) { if (a === 'parties.docGet') f({ mime: 'image/jpeg', name: 'cheque.jpg', label: 'Cancelled cheque', dataUrl: u }); else window.__call.apply(null, arguments); }; });
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.evaluate(() => { const it = S.vpl.parties[0].items.documents.filter(d => d.kind === 'cancelled_cheque')[0]; pvDoc(0, it.id); }); await wait(500);
+  expect('an image shows on the right, the bank details on the left', await p.isVisible('.pvright .pvimg img') && (await p.innerText('.pvleft')).includes('50100012345678') && (await p.innerText('.pvleft')).includes('HDFC0001234'));
+  await p.screenshot({ path: path.join(OUT, 'ui173-r3.png') }); await p.evaluate(() => { closeModal(); call = window.__call; }); await p.setViewportSize({ width: 390, height: 844 });
   await p.click('main button:has-text("Verify")'); await wait(600);
   expect('Verify with checks left is stopped on the screen', Store.get('mdm.party', mt.id).verification === 'unverified');
   p.once('dialog', dlg => dlg.accept('Cheque copy is blurred'));

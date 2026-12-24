@@ -183,6 +183,13 @@ function apiPartyDocGet_(p, user) {
   return { id: d.id, kind: d.doc_kind, name: d.file_name, mime: d.mime_type, label: DOC_KIND_LABEL_[d.doc_kind], dataUrl: 'data:' + d.mime_type + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
 }
 
+/** The party's billing address on one line, as entered, to compare with its documents. */
+function dtPartyAddrLine_(partyId) {
+  var a = dtBillAddr_(partyId); if (!a) return '';
+  var st = a.state_code ? Store.find('mdm.gst_state', function (s) { return String(s.code) === String(a.state_code); })[0] : null;
+  return [a.address_line1, a.address_line2, a.city, a.district, st ? st.name : a.region, a.pin_code].filter(Boolean).join(', ');
+}
+
 /** Accounts' list: parties waiting to be verified, with their documents. */
 function apiPartiesUnverified_(p, user) {
   var names = dtNames_(), on = dtDocsRequiredOn_(user);
@@ -192,7 +199,7 @@ function apiPartiesUnverified_(p, user) {
         return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: x.pan_last4 ? '******' + x.pan_last4 : '', customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
           by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [],
           // Drop 17.3: the checklist, the bank accounts in full, sent back
-          legal: dtPartyLegal_(x), partyType: x.party_type, returned: x.verification === 'returned', returnedReason: x.returned_reason || '',
+          legal: dtPartyLegal_(x), partyType: x.party_type, address: dtPartyAddrLine_(x.id), returned: x.verification === 'returned', returnedReason: x.returned_reason || '',
           items: typeof dtVerifyItems_ === 'function' ? dtVerifyItems_(x) : null, banks: typeof dtBanksOut_ === 'function' ? dtBanksOut_(x.id, user) : [], history: typeof dtVerifyHistory_ === 'function' ? dtVerifyHistory_(x.id) : [] };
       }), checklist: typeof dtPvOn_ === 'function' && Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist') };
 }

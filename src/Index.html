@@ -154,6 +154,26 @@ body.modal-open{overflow:hidden}
 .wv{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid #B45309;background:#FFF8EC;border-radius:8px}
 .notice-row{cursor:pointer}
 @media (min-width:960px){.modal{align-items:center}.modal .sheet{border-radius:20px}}
+/* Verify: what was entered and its checks on the left, the document on the right; a narrow screen shows the document first */
+.pvsplit{display:flex;flex-direction:column;gap:14px}
+.pvsplit .pvleft{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pvsplit .pvright{order:-1;min-width:0}
+.pvsplit .pvright iframe{display:block;width:100%;height:46vh;border:1px solid var(--line);border-radius:12px}
+.pvsplit .pvimg{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.pvsplit .pvimg img{display:block;width:100%;cursor:zoom-in}
+.pvsplit .pvimg.big img{width:220%;max-width:none;cursor:zoom-out}
+.pvkv{display:grid;grid-template-columns:minmax(88px,34%) 1fr;gap:6px 12px;margin:0}
+.pvkv dt{color:var(--quiet)}
+.pvkv dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+@media (min-width:900px){
+  .modal .sheet.wide{max-width:min(1280px,96vw)}
+  .pvsplit{flex-direction:row}
+  .pvsplit .pvleft{flex:0 0 38%;max-height:72vh;overflow:auto;padding-right:4px}
+  .pvsplit .pvleft label.row{min-height:36px!important}
+  .pvsplit .pvright{order:0;flex:1}
+  .pvsplit .pvright iframe{height:64vh}
+  .pvsplit .pvimg{max-height:64vh}
+}
 /* Drop 7: one page for phone and desktop */
 .tile.grp .muted{font-weight:400}
 #side{display:none}
@@ -5940,11 +5960,14 @@ function sendAddDocs() {
   });
 }
 /* Show a filed document: images inline, PDFs in a frame, with a download. */
+function docUrl(f) {
+  var bin = atob(f.dataUrl.split(',')[1]), arr = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([arr], { type: f.mime }));
+}
 function viewDoc(id, action) {
   call(action || 'parties.docGet', { id: id }, function (f) {
-    var b64 = f.dataUrl.split(',')[1], bin = atob(b64), arr = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([arr], { type: f.mime }));
+    var url = docUrl(f);
     openModal(opt(f.kind || "") || f.label, 'folder_open', (/^image\//.test(f.mime) ? '<img src="' + url + '" alt="' + esc(f.label) + '" style="max-width:100%;border-radius:12px">' :
       '<iframe src="' + url + '" title="' + esc(f.label) + '" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:12px"></iframe>') +
       '<a class="btn ghost" href="' + url + '" download="' + esc(f.name) + '">' + ms('download') + esc(f.name) + '</a>');
@@ -6186,7 +6209,7 @@ function drawVerifyChecklist() {
     var docRows = x.items.documents.map(function (it) {
       var f = docs[it.id] || {};
       return '<div class="line"><div class="row">' + ms(/pdf$/i.test(f.name || '') ? 'picture_as_pdf' : 'image', 'color:#4D5450') + '<span class="grow" style="min-width:0"><b>' + esc(f.title || opt(it.kind)) + '</b>' + (f.no ? ' · ' + esc(f.no) : '') + (f.expires ? '<br>' + dxChip(f) : '') + pvRead(f) + '</span>' +
-        (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + it.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>' +
+        (d.canRetrieve ? '<button class="mini" onclick="pvDoc(' + pi + ',\'' + it.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>' +
         it.items.map(function (k) { return pvBox(pi, it.id, k, pvPre(f, k)) + (k === 'portal' && x.gstin ? pvPortalLink(x.gstin) : ''); }).join('') + '</div>';
     }).join('');
     return '<div class="card"' + (x.id === S.vpFocus ? ' style="outline:2px solid var(--brand)"' : '') + '>' + head +
@@ -6200,6 +6223,34 @@ function drawVerifyChecklist() {
         '<button class="btn grow" onclick="pvVerify(' + pi + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
   }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')));
 }
+/** Retrieve on Verify: the details entered and this document's checks on the left, the document itself on the right. */
+function pvDoc(pi, docId) {
+  var x = S.vpl.parties[pi], it = x.items.documents.filter(function (d) { return d.id === docId; })[0], f = x.documents.filter(function (d) { return d.id === docId; })[0] || {};
+  call('parties.docGet', { id: docId }, function (file) {
+    var url = docUrl(file), rows = [], add = function (label, val) { if (val) rows.push('<dt>' + esc(label) + '</dt><dd>' + esc(val) + '</dd>'); };
+    add(T('co.legal', 'Legal name'), x.legal || x.name); add(T('co.trade', 'Trade name'), x.name); add(T('field.legal_form', 'Legal form'), opt(x.partyType));
+    add(T('field.gstin', 'GST number'), x.gstin || T('msg.no_gst', 'No GST')); add(T('field.pan', 'PAN'), x.pan); add(T('field.address', 'Address'), x.address);
+    add((f.title || opt(it.kind)) + ' · ' + T('pv.f_number', 'Number'), f.no); add(T('dx.expires_on', 'Valid until'), f.expires && f.expiresOn ? fdate(f.expiresOn) : '');
+    if (it.kind === 'cancelled_cheque') { x.banks.forEach(function (b) { add(T('pv.account', 'Account number'), b.account_no + (b.is_primary ? ' ★' : '')); add(T('pv.ifsc', 'IFSC'), b.ifsc); add(T('pv.bank', 'Bank'), [b.holder_name, b.bank_name, b.branch_name].filter(Boolean).join(' · ')); }); }
+    var box = function (doc, k) {
+      var on = pvPageBox(pi, doc, k);
+      return '<label class="row" style="min-height:44px;gap:10px"><input type="checkbox" class="pvmk" data-doc="' + doc + '" data-k="' + k + '" onchange="pvPageBox(' + pi + ',this.dataset.doc,this.dataset.k).checked=this.checked" style="width:24px;height:24px"' + (on && on.checked ? ' checked' : '') + '><span class="grow">' + esc(T(PV_ITEMS_[k][0], PV_ITEMS_[k][1])) + '</span></label>';
+    };
+    var read = pvRead(f).replace(/^<br>/, '');
+    openModal((f.title || opt(it.kind)) + ' · ' + x.name, 'fact_check', '<div class="pvsplit"><div class="pvleft"><dl class="pvkv">' + rows.join('') + '</dl>' +
+      (it.kind === 'cancelled_cheque' && !x.banks.length ? '<span class="muted">' + esc(T('pv.no_bank', 'No bank account entered yet')) + '</span>' : '') + (read ? '<div>' + read + '</div>' : '') +
+      '<div class="line"><b class="row">' + ms('fact_check') + esc(T('pv.checks', 'Check before verifying')) + '</b>' +
+      it.items.map(function (k) { return box(docId, k) + (k === 'portal' && x.gstin ? pvPortalLink(x.gstin) : ''); }).join('') + x.items.party.map(function (k) { return box('', k); }).join('') + '</div>' +
+      '<button type="button" class="btn" onclick="closeModal()">' + ms('check') + esc(T('action.done', 'Done')) + '</button></div>' +
+      '<div class="pvright">' + (/^image\//.test(file.mime) ? '<div class="pvimg" onclick="this.classList.toggle(\'big\')"><img src="' + url + '" alt="' + esc(file.label) + '"></div>' : '<iframe src="' + url + '" title="' + esc(file.label) + '"></iframe>') +
+      '<a class="btn ghost" style="margin-top:8px" href="' + url + '" download="' + esc(file.name) + '">' + ms('download') + esc(file.name) + '</a></div></div>');
+    $('#modal .sheet').classList.add('wide');
+    if (document.activeElement) document.activeElement.blur();   // openModal goes to the first box, which would open it scrolled down
+    [].forEach.call(document.querySelectorAll('#modal .sheet, #modal .pvleft'), function (e) { e.scrollTop = 0; });
+  });
+}
+/** The page's own box for a check: the pop-up's boxes tick it, and Verify reads it. */
+function pvPageBox(pi, doc, k) { return document.querySelector('.pvck[data-p="' + pi + '"][data-doc="' + doc + '"][data-k="' + k + '"]'); }
 function pvChecks(pi) {
   var out = { party: [], documents: {} };
   document.querySelectorAll('.pvck[data-p="' + pi + '"]').forEach(function (c) { if (!c.checked) return; if (!c.dataset.doc) out.party.push(c.dataset.k); else (out.documents[c.dataset.doc] = out.documents[c.dataset.doc] || []).push(c.dataset.k); });
