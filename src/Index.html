@@ -681,6 +681,7 @@ function markBad(el) {
   box.addEventListener('input', off); box.addEventListener('change', off);
 }
 function showErrors(errs) {
+  errs.forEach(function (e) { if (e.resend) [S.pfDocs, S.qpDocs].forEach(function (s) { var x = s && s[String(e.field).slice(4)]; if (x) x.ref = ''; }); });   // the next save sends the file itself
   var dx = errs.filter(function (e) { return e.docExpired; })[0]; if (dx) { dxPop(dx.docExpired, dx.message); return; }   // Drop 17.2
   document.querySelectorAll('.err').forEach(function (e) { e.remove(); }); document.querySelectorAll('.bad').forEach(function (e) { e.classList.remove('bad'); });
   var shown = false;
@@ -2007,13 +2008,14 @@ function ptAdd(kind) {
 function ptDel(i) { pfCollect(); var gone = S.pf.points.splice(i, 1)[0]; if (gone.is_primary) { var next = S.pf.points.filter(function (p) { return (p.channel === 'email') === (gone.channel === 'email'); })[0]; if (next) next.is_primary = true; } var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); }
 function ptSet(i, k, val) { pfCollect(); S.pf.points[i][k] = val; if (k === 'channel' && val === 'landline') S.pf.points[i].has_whatsapp = false; var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); }
 function ptMain(i) { pfCollect(); var mail = S.pf.points[i].channel === 'email'; S.pf.points.forEach(function (p, j) { if ((p.channel === 'email') === mail) p.is_primary = j === i; }); var y = window.scrollY; PAGES.partyForm(); window.scrollTo(0, y); }
-function saveParty(ignoreDup) {
+function saveParty(ignoreDup) { docsReady(S.pfDocs, function () { savePartyNow(ignoreDup); }); }
+function savePartyNow(ignoreDup) {
   var x = pfCollect();
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
     isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), customer: x.customer, vendor: x.vendor };
   if (isNewOrBanks(x) && (partOn('accounts') || partOn('bills'))) p.banks = bkSend(x);
-  if (!x.id) { p.documents = docSlots(!!x.isVendor, x.gstin).map(function (k) { return (S.pfDocs || {})[k]; }).filter(Boolean); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
+  if (!x.id) { p.documents = docsSend(S.pfDocs, docSlots(!!x.isVendor, x.gstin)); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
     if (d.duplicates) {
       var m = d.duplicates[0], why = { gstin: 'GST number', pan: 'PAN', phone: 'phone number', email: 'email', name: 'name' }[m.why] || m.why;   /* Drop 19.46: name */
@@ -5887,7 +5889,7 @@ function docSlots(isVendor, gstin) { return [gstin ? 'gst_certificate' : 'no_gst
 function docInputs(prefix, kinds, store, required) {
   return '<div class="line"><b class="row">' + ms('folder_open') + esc(T('field.documents', 'Documents')) + (required ? ' <span class="chip">' + esc(T('opt.required', 'Required')) + '</span>' : '') + '</b>' + kinds.map(function (k) {
     var got = store[k];
-    return '<label class="f" data-f="doc_' + k + '">' + esc(opt(k)) + (got ? ' <span class="chip" style="background:#E5F2E3;color:#2F6B27">' + ms('check', 'font-size:14px') + ' ' + esc(got.fileName) + '</span>' : '') +
+    return '<label class="f" data-f="doc_' + k + '">' + esc(opt(k)) + (got ? ' <span class="chip" style="background:#E5F2E3;color:#2F6B27">' + ms('check', 'font-size:14px') + ' ' + esc(got.fileName) + '</span><span id="du_' + prefix + '_' + k + '">' + docUpSays(got) + '</span>' : '') +
       '<input type="file" accept="application/pdf,image/jpeg" capture="environment" onchange="readDoc(this.files[0],\'' + k + '\',\'' + prefix + '\')"></label>' + (got ? '' : waiverBox(prefix, k));
   }).join('') + '<span class="muted">' + esc(T('msg.doc_types', 'PDF or JPEG only, up to 5 MB each. Kept in Google Drive under the party.')) + '</span></div>';
 }
@@ -5896,17 +5898,48 @@ function readDoc(file, kind, prefix) {
   if (['application/pdf', 'image/jpeg'].indexOf(file.type) < 0) { toast(T('msg.doc_types', 'PDF or JPEG only, up to 5 MB each. Kept in Google Drive under the party.'), 'error'); return; }
   if (file.size > 5 * 1024 * 1024) { toast(T('msg.too_big', 'At most 5 MB'), 'error'); return; }
   var r = new FileReader();
-  r.onload = function () { var store = prefix === 'qp' ? S.qpDocs : prefix === 'pf' ? S.pfDocs : S.addDocs; store[kind] = { kind: kind, dataUrl: r.result, fileName: file.name }; if (prefix === 'qp') drawQuickDocs(); else if (prefix === 'pf') drawPartyDocs(); else if (prefix === 'ad') sendAddDocs(); };
+  r.onload = function () { var store = prefix === 'qp' ? S.qpDocs : prefix === 'pf' ? S.pfDocs : S.addDocs; store[kind] = { kind: kind, dataUrl: r.result, fileName: file.name }; if (prefix === 'qp' || prefix === 'pf') docUp(store[kind], prefix); if (prefix === 'qp') drawQuickDocs(); else if (prefix === 'pf') drawPartyDocs(); else if (prefix === 'ad') sendAddDocs(); };
   r.readAsDataURL(file);
 }
+/* 24 Dec 2026: a file picked on a new party goes up, is filed and read at once while the person fills in the rest; the save sends its reference. */
+function docUp(x, prefix) {
+  var q = prefix === 'qp', bank = !q && $('#bk_ifsc0') && !$('#bk_ifsc1') ? v('bk_ifsc0') : '';   // with one bank account, the cheque's IFSC is compared too
+  x.up = Date.now(); x.cx = dcCtx();
+  var end = function (d) {   // no answer or refused: the file goes with the save, as before
+    x.up = 0; if (d) { x.ref = d.ref; x.at = Date.now(); x.read = d.read; x.warn = d.warn; }
+    var el = $('#du_' + prefix + '_' + x.kind); if (el && ((q ? S.qpDocs : S.pfDocs) || {})[x.kind] === x) el.innerHTML = docUpSays(x);
+  };
+  call('parties.docUpload', { kind: x.kind, dataUrl: x.dataUrl, fileName: x.fileName, gstin: v(q ? 'qp_gst' : 'p_gstin'), pan: v(q ? 'qp_pan' : 'p_pan'), legal: v(q ? 'qp_legal' : 'p_legal_name') || v(q ? 'qp_name' : 'p_name'), ifsc: bank },
+    end, function () { end(null); }, { quiet: true, lost: function () { end(null); } });
+}
+function docUpSays(x) {
+  return pvRead({ read: x.up ? { status: 'pending' } : x.read }) + (x.warn ? '<br><span class="err">' + ms('error', 'font-size:20px') + '<span>' + esc(x.warn) + '</span></span>' : '');
+}
+/** Runs fn now, or once the files of this form still going up are there (a minute at most: then they go with the save). */
+function docsReady(store, fn) {
+  var cx = dcCtx(), going = function () { return Object.keys(store || {}).some(function (k) { var x = store[k]; return x.up && x.cx === cx && Date.now() - x.up < 60000; }); };
+  if (S.docWait) return;   // Save tapped twice
+  if (!going()) { fn(); return; }
+  var fired = S.gateFired; busy(true);
+  S.docWait = setInterval(function () {
+    if (cx === dcCtx() && going()) return;
+    clearInterval(S.docWait); S.docWait = null; busy(false);
+    if (cx === dcCtx()) { S.gateFired = fired; fn(); }   // not after signing out or switching company
+  }, 150);
+}
+/** The documents for a save: a reference where the file is there already (kept 6 hours), else the file. */
+function docsSend(store, kinds) {
+  return kinds.map(function (k) { var x = (store || {})[k]; return !x ? null : x.ref && Date.now() - x.at < 5 * 3600000 ? { kind: k, ref: x.ref, fileName: x.fileName } : { kind: k, dataUrl: x.dataUrl, fileName: x.fileName }; }).filter(Boolean);
+}
 function drawQuickDocs() { var el = $('#qp_docs'); if (el) el.innerHTML = docInputs('qp', docSlots(S.qpRole === 'vendor', v('qp_gst')), S.qpDocs, S.qpL.docsRequired); }
-function saveQuickParty(ignoreDup) {
+function saveQuickParty(ignoreDup) { docsReady(S.qpDocs, function () { saveQuickPartyNow(ignoreDup); }); }
+function saveQuickPartyNow(ignoreDup) {
   var role = S.qpRole, gst = v('qp_gst').toUpperCase();
   var p = { name: v('qp_name'), legal_name: v('qp_legal'), party_type: v('qp_type'), business_category_id: v('qp_cat'), gstin: gst, pan: v('qp_pan').toUpperCase(), msme_category: 'none', ignoreDuplicates: !!ignoreDup,
     isCustomer: role === 'customer', isVendor: role === 'vendor', address: { country_code: 'IN', address_line1: v('qp_a1'), city: v('qp_city'), state_code: v('qp_state'), pin_code: v('qp_pin') },
     points: [{ channel: 'mobile', country_code: 'IN', value: v('qp_mobile'), label: 'office', is_primary: true }], contact: null,
     customer: { segment: v('qp_seg') }, vendor: { vendor_category: v('qp_vcat') },
-    documents: docSlots(role === 'vendor', gst).map(function (k) { return S.qpDocs[k]; }).filter(Boolean), waivers: collectWaivers('qp', docSlots(role === 'vendor', gst), S.qpDocs) };
+    documents: docsSend(S.qpDocs, docSlots(role === 'vendor', gst)), waivers: collectWaivers('qp', docSlots(role === 'vendor', gst), S.qpDocs) };
   call('parties.save', p, function (d) {
     if (d.duplicates) {
       var m = d.duplicates[0];

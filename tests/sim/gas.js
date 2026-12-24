@@ -46,7 +46,7 @@ function folderObj(id) {
     getFoldersByName: n => iter(Object.keys(folders).filter(k => folders[k].parent === id && folders[k].name === n && !folders[k].trashed).map(folderObj)),
     getFilesByName: n => iter(Object.keys(files).filter(k => files[k].parent === id && files[k].name === n).map(fileObj)),
     createFolder: n => { const k = nid(); folders[k] = { name: n, parent: id }; return folderObj(k); },
-    createFile: blob => { const k = nid(); files[k] = { name: blob.getName(), mime: blob.getContentType(), parent: id, bytes: blob.getBytes() }; return fileObj(k); },
+    createFile: blob => { const k = nid(); files[k] = { name: blob.getName(), mime: blob.getContentType(), parent: id, bytes: blob.getBytes(), created: new Date() }; return fileObj(k); },
     getFiles: () => iter(Object.keys(files).filter(k => files[k].parent === id && !files[k].trashed).map(fileObj)),
     getFolders: () => iter(Object.keys(folders).filter(k => folders[k].parent === id && !folders[k].trashed).map(folderObj)),
     getParents: () => iter(folders[id].parent ? [folderObj(folders[id].parent)] : []), getName: () => folders[id].name, setTrashed: t => { folders[id].trashed = t; }, isTrashed: () => !!folders[id].trashed,

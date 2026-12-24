@@ -222,8 +222,8 @@ function dtDocReadNow_(user, ids, budgetMs) {
   });
   return done.length;
 }
-/** jobDispatcher: documents still waiting to be read, once per company. */
-function dtDocReadJob_(user) { return dtDocReadNow_(user, null, 4 * 60000); }
+/** jobDispatcher: documents still waiting to be read, once per company; and the files picked before a save go to their folders. */
+function dtDocReadJob_(user) { var t = Date.now(), n = dtDocReadNow_(user, null, 4 * 60000); if (typeof dtDocsTidy_ === 'function' && Date.now() - t < 180000) dtDocsTidy_(); return n; }
 /** Read a party's waiting documents now (the Read again button). */
 function apiPartyReadDocs_(p, user) {
   var pt = Store.get('mdm.party', p.partyId); if (!pt) throw new DtError('not_found', 'Not found');
@@ -373,15 +373,21 @@ function dtDocsGuard_(user, partyId, docs, ids, errs) {
     }
   });
   if (errs.length || !dtPvOn_(user, 'parties.read_documents') || !Config.has('mdm.party_bank_account')) return;
-  var what = { gst_certificate: 'GST number', pan_card: 'PAN', cancelled_cheque: 'IFSC' };
   docs.forEach(function (d) {
-    if (!what[d.kind]) return;
-    var text; try { text = dtDocReadBlob_(Utilities.newBlob(d.bytes, d.mime, 'reading.' + d.ext)); } catch (e) { return; }   // not read now: read later, never refused for that
+    var text;
+    if (d.up) { if (d.up.text === null) return; text = Crypto.dec(d.up.text); }   // read when it was picked
+    else { if (!DOC_READ_FIRST_[d.kind]) return; try { text = dtDocReadBlob_(Utilities.newBlob(d.bytes, d.mime, 'reading.' + d.ext)); } catch (e) { return; } }   // not read now: read later, never refused for that
     var f = dtDocReadMatch_({ doc_kind: d.kind, expires: d.dx && d.dx.expires, expires_on: d.dx && d.dx.expires_on }, ids, text);
     d.readFound = f;
-    var bad = ['number', 'ifsc'].filter(function (k) { return f[k] && f[k].state === 'differs'; })[0];
-    if (bad) errs.push({ field: 'doc_' + d.kind, message: 'This file shows ' + f[bad].found.join(', ') + ', not the ' + (bad === 'ifsc' ? 'IFSC' : what[d.kind]) + ' entered: it looks like another party\'s ' + DOC_KIND_LABEL_[d.kind] + '. Attach the right file, or correct what was entered' });
+    var wrong = dtDocWrong_(d.kind, f);
+    if (wrong) errs.push({ field: 'doc_' + d.kind, message: wrong });
   });
+}
+var DOC_READ_FIRST_ = { gst_certificate: 'GST number', pan_card: 'PAN', cancelled_cheque: 'IFSC' };
+/** Why a file read (dtDocReadMatch_) is not this party's, or ''. */
+function dtDocWrong_(kind, f) {
+  var bad = ['number', 'ifsc'].filter(function (k) { return f[k] && f[k].state === 'differs'; })[0];
+  return bad ? 'This file shows ' + f[bad].found.join(', ') + ', not the ' + (bad === 'ifsc' ? 'IFSC' : DOC_READ_FIRST_[kind]) + ' entered: it looks like another party\'s ' + DOC_KIND_LABEL_[kind] + '. Attach the right file, or correct what was entered' : '';
 }
 /** The text of a file not yet filed. */
 function dtDocReadBlob_(blob) {

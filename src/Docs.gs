@@ -10,6 +10,7 @@
 var DOC_ACTIONS = {
   'parties.docs': { fn: function (p, u) { return apiPartyDocs_(p, u); }, any: ['mdm.party.view', 'mdm.customer.view', 'mdm.vendor.view'] },
   'parties.docAdd': { fn: function (p, u) { return apiPartyDocAdd_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit', 'mdm.party.verify'] },
+  'parties.docUpload': { fn: function (p, u) { return apiPartyDocUpload_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] },
   'parties.docGet': { fn: function (p, u) { return apiPartyDocGet_(p, u); }, p: 'mdm.party.documents' },
   'parties.unverified': { fn: function (p, u) { return apiPartiesUnverified_(p, u); }, p: 'mdm.party.verify' },
   'parties.waiverAsk': { fn: function (p, u) { return apiPartyWaiverAsk_(p, u); }, any: ['mdm.party.create', 'mdm.party.edit', 'mdm.customer.create', 'mdm.customer.edit', 'mdm.vendor.create', 'mdm.vendor.edit'] }
@@ -92,8 +93,9 @@ function dtWaiversOut_(partyId) {
 }
 
 /** Check files sent from the screen: [{kind, dataUrl, fileName, doc_no}] → [{kind, mime, bytes, ext, fileName, doc_no, kb}]. */
-function dtDocsIn_(list, errs, party) {   // party: a party document (Drop 17.2: label and expiry); others only check the file
-  return dtList_(list, 'documents').filter(function (d) { return d && d.dataUrl; }).map(function (d) {
+function dtDocsIn_(list, errs, party, user) {   // party: a party document (Drop 17.2: label and expiry); others only check the file. user: files picked before the save (d.ref, dtDocUp_) are taken too
+  return dtList_(list, 'documents').filter(function (d) { return d && (d.dataUrl || (user && d.ref)); }).map(function (d) {
+    if (!d.dataUrl) return dtDocUpIn_(d, errs, user);
     var m = /^data:([a-z\/+.-]+);base64,(.+)$/i.exec(String(d.dataUrl)), field = 'doc_' + d.kind;
     if (!DOC_KIND_LABEL_[d.kind]) { errs.push({ field: field, message: 'Pick what the document is' }); return null; }
     var mimes = party && typeof PARTY_MIMES_ !== 'undefined' ? PARTY_MIMES_ : DOC_MIMES_;   // Drop 17.5: party documents are PDF or JPEG
@@ -113,17 +115,18 @@ function dtPartyFolder_(name) {
   var f = parties.getFoldersByName(clean);
   return f.hasNext() ? f.next() : parties.createFolder(clean);
 }
-/** Write the files to Drive before the save; returns what to record. */
+/** Write the files to Drive before the save; returns what to record. A file picked before the save is in Drive already: the job moves it to the party's folder (dtDocsTidy_). */
 function dtDocsToDrive_(docs, partyName) {
-  var folder = dtPartyFolder_(partyName), stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HHmm');
+  var folder = docs.some(function (d) { return !d.up; }) ? dtPartyFolder_(partyName) : null, stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HHmm');
   return docs.map(function (d) {
     var label = partyName + ' - ' + String((d.dx && d.dx.label) || DOC_KIND_LABEL_[d.kind]).replace(/[\\\/:*?"<>|]/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }) + ' - ' + stamp + '.' + d.ext;
+    if (d.up) return { kind: d.kind, fileId: d.up.fileId, name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no, dx: d.dx || {}, hash: d.hash || '', readFound: d.readFound || null, up: true };
     var f = folder.createFile(Utilities.newBlob(d.bytes, d.mime, label));
     try { f.setDescription('DigiTrans · ' + DOC_KIND_LABEL_[d.kind] + (d.doc_no ? ' · ' + d.doc_no : '') + (d.fileName ? ' · uploaded as ' + d.fileName : '')); } catch (e) { /* not essential */ }
     return { kind: d.kind, fileId: f.getId(), name: label, mime: d.mime, kb: d.kb, doc_no: d.doc_no, dx: d.dx || {}, hash: d.hash || '', readFound: d.readFound || null };
   });
 }
-function dtDocsTrash_(filed) { (filed || []).forEach(function (f) { try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { /* already gone */ } }); }
+function dtDocsTrash_(filed) { (filed || []).forEach(function (f) { if (f.up) return; /* picked before the save: kept for the next try */ try { DriveApp.getFileById(f.fileId).setTrashed(true); } catch (e) { /* already gone */ } }); }
 function dtDocsRecord_(tx, user, partyId, filed) {   // returns the new rows' ids
   var reading = typeof dtPvOn_ === 'function' && Config.has('mdm.party_bank_account') ? (dtPvOn_(user, 'parties.read_documents') ? 'pending' : 'off') : '';
   return filed.map(function (f) {
@@ -181,6 +184,56 @@ function apiPartyDocGet_(p, user) {
   var blob = f.getBlob();
   Tx.run('party_document_open', user, function (tx) { tx.log('mdm.party', d.party_id, 'export', 'Document opened: ' + d.file_name); });
   return { id: d.id, kind: d.doc_kind, name: d.file_name, mime: d.mime_type, label: DOC_KIND_LABEL_[d.doc_kind], dataUrl: 'data:' + d.mime_type + ';base64,' + Utilities.base64Encode(blob.getBytes()) };
+}
+
+/* ---- 24 Dec 2026: files uploaded as they are picked on a new party. Filing and reading three files inside the save took over 20 s; now each
+   is filed in one waiting folder and read when it is picked, and the save only links it. What the save needs is kept in the script cache for
+   6 hours under a random reference, for the person and company that picked it; the text read is sealed, for it can show a PAN or an account. ---- */
+var DOC_UP_FOLDER_ = 'waiting to be filed', DOC_UP_SECS_ = 21600, DOC_UP_TEXT_ = 8000;   // the numbers and names checked stand on the first page
+/** A file picked: {kind, dataUrl, fileName, gstin, pan, ifsc, legal: as typed so far} → {ref, read, warn}. The save checks it again. */
+function apiPartyDocUpload_(p, user) {
+  var errs = [], d = WAIVER_KINDS_.indexOf(p.kind) < 0 ? null : dtDocsIn_([{ kind: p.kind, dataUrl: p.dataUrl, fileName: p.fileName }], errs, true)[0];
+  if (!d) throw new DtError('invalid', 'invalid', errs.length ? errs : [{ field: 'documents', message: 'Attach a file' }]);
+  var text = null, reading = dtPvOn_(user, 'parties.read_documents');
+  if (reading) { try { text = dtDocReadBlob_(Utilities.newBlob(d.bytes, d.mime, 'reading.' + d.ext)).slice(0, DOC_UP_TEXT_); } catch (e) { text = null; } }   // not read now: the job reads it after the save
+  var root = dtDocsRoot_(), it = root.getFoldersByName(DOC_UP_FOLDER_), folder = it.hasNext() ? it.next() : root.createFolder(DOC_UP_FOLDER_);
+  var f = folder.createFile(Utilities.newBlob(d.bytes, d.mime, DOC_KIND_LABEL_[d.kind] + '.' + d.ext)), ref = dtRandomToken_();
+  CacheService.getScriptCache().put('docup:' + ref, JSON.stringify({ u: user.id, c: user.companyId, kind: d.kind, fileId: f.getId(), mime: d.mime, ext: d.ext, kb: d.kb, hash: d.hash, fileName: d.fileName, text: text === null ? null : Crypto.enc(text) }), DOC_UP_SECS_);
+  var out = { ref: ref, read: { status: !reading ? 'off' : text === null ? 'pending' : 'read', found: null }, warn: '' };
+  if (text !== null) {
+    var gst = String(p.gstin || '').toUpperCase().trim(), pan = String(p.pan || '').toUpperCase().trim();
+    var found = dtDocReadMatch_({ doc_kind: d.kind }, { gst: GSTIN_RE.test(gst) ? gst : '', pan: PAN_RE.test(pan) ? pan : GSTIN_RE.test(gst) ? gst.substr(2, 10) : '', ifsc: String(p.ifsc || '').toUpperCase().replace(/\s+/g, ''), legal: String(p.legal || '').trim() }, text);
+    out.warn = dtDocWrong_(d.kind, found);
+    Object.keys(found).forEach(function (k) { delete found[k].sealed; });
+    out.read.found = Object.keys(found).length ? found : null;
+  }
+  return out;
+}
+/** A document sent as a reference → what dtDocsIn_ gives for a file, with `up`. One that is gone asks the page to send the file itself. */
+function dtDocUpIn_(d, errs, user) {
+  var field = 'doc_' + d.kind, kept = CacheService.getScriptCache().get('docup:' + String(d.ref)), x = kept ? JSON.parse(kept) : null;
+  if (!x || x.u !== user.id || x.c !== user.companyId || x.kind !== d.kind) { errs.push({ field: field, message: 'This file was picked too long ago. Save again to send it once more', resend: true }); return null; }
+  var dx = typeof dtDocExpiryIn_ === 'function' ? dtDocExpiryIn_(d, errs, d.kind, false) : {};
+  return { kind: d.kind, mime: x.mime, ext: x.ext, bytes: null, kb: x.kb, fileName: x.fileName, doc_no: String(d.doc_no || '').trim().toUpperCase(), dx: dx, hash: x.hash, up: { ref: String(d.ref), fileId: x.fileId, text: x.text } };
+}
+/** After the save: its references are used up. */
+function dtDocUpsDone_(docs) { docs.forEach(function (d) { if (d.up) CacheService.getScriptCache().remove('docup:' + d.up.ref); }); }
+/** jobDispatcher: files picked and saved go to their party's folder under their own names; those nobody saved within a day are binned. */
+function dtDocsTidy_() {
+  var root = dtDocsRoot_(), it = root.getFoldersByName(DOC_UP_FOLDER_), files = [], start = Date.now();
+  while (it.hasNext()) { var fs = it.next().getFiles(); while (fs.hasNext() && files.length < 200) files.push(fs.next()); }
+  if (!files.length) return 0;
+  var rows = {}, n = 0;   // across the group: companies may share one documents folder
+  Store.acrossCompanies(function () { Store.find('mdm.party_document', function (d) { return !!d.file_ref; }).forEach(function (d) { rows[d.file_ref] = { d: d, party: Store.get('mdm.party', d.party_id) }; }); });
+  files.forEach(function (f) {
+    if (Date.now() - start > 60000) return;   // the rest next time
+    var r = rows[f.getId()];
+    if (r && r.party) {
+      f.setName(r.d.file_name); try { f.setDescription('DigiTrans · ' + DOC_KIND_LABEL_[r.d.doc_kind] + (r.d.doc_no ? ' · ' + r.d.doc_no : '')); } catch (e) { /* not essential */ }
+      f.moveTo(dtPartyFolder_(r.party.name)); n++;
+    } else if (!r && Date.now() - f.getDateCreated().getTime() > 86400000) { f.setTrashed(true); n++; }   // its reference ended long before
+  });
+  return n;
 }
 
 /** The party's billing address on one line, as entered, to compare with its documents. */

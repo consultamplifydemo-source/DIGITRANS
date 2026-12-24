@@ -332,7 +332,7 @@ function apiPartySave_(p, user) {
   if (wantC && c.segment && L.segments.indexOf(c.segment) < 0) errs.push({ field: 'segment', message: 'Pick one of the listed values' });
   if (p.isVendor && !oldV && L.vendorCategories.indexOf(v.vendor_category) < 0) errs.push({ field: 'vendor_category', message: 'msg.required' });
   // Drop 7.1: documents filed with the party (GST certificate or no-GST declaration, PAN card, cancelled cheque for vendors)
-  var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true) : [];
+  var newDocs = typeof dtDocsIn_ === 'function' ? dtDocsIn_(p.documents, errs, true, user) : [];
   if (newDocs.length && typeof dtDocNoCheck_ === 'function') {   // Drop 17.3: the number on each document against the party
     var newMain = (banks || []).filter(function (b) { return !b.remove && b.is_primary && b.account_no; })[0], oldMain = before ? dtBankMain_(before.id) : null;
     var docIds = { gst: gst, pan: panFor, bankNo: newMain ? dtDigits_(newMain.account_no) : (oldMain ? dtDigits_(Crypto.dec(oldMain.account_no)) : ''), ifsc: newMain ? newMain.ifsc : (oldMain ? oldMain.ifsc || '' : ''), legal: String(p.legal_name || '').trim() || String(p.name || '').trim() };
@@ -477,7 +477,9 @@ function apiPartySave_(p, user) {
     if (!before) dtUsersWith_(user, 'mdm.party.verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'New party to verify: ' + String(p.name).trim() + ' (added by ' + user.name + ')', 'verify_parties|mdm.party|' + party.id); });
   });
   } catch (e) { dtDocsTrash_(filed); throw e; }
-  if (filedIds && filedIds.length && typeof dtDocReadNow_ === 'function') dtDocReadNow_(user, filedIds, 8000);   // Drop 17.3: read the files after the save
+  if (newDocs.length && typeof dtDocUpsDone_ === 'function') dtDocUpsDone_(newDocs);
+  filedIds = (filedIds || []).filter(function (x, i) { return !filed[i].up; });   // one picked before and still unread waits for the job
+  if (filedIds.length && typeof dtDocReadNow_ === 'function') dtDocReadNow_(user, filedIds, 8000);   // Drop 17.3: read the files after the save
   return apiPartyGet_({ id: res.id }, user);
 }
 

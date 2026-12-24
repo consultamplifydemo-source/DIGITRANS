@@ -129,6 +129,8 @@ node tests/sim/drop162.js
 node tests/sim/drop171.js
 node tests/sim/drop172.js
 node tests/sim/drop173.js
+node tests/sim/docspick.js
+node tests/sim/uidocspick.js
 node tests/sim/drop174.js
 node tests/sim/drop175.js
 node tests/sim/drop177.js
