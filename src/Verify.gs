@@ -66,6 +66,17 @@ function dtDocNoCheck_(user, docs, ids, errs) {
     }
   });
 }
+/** The party's PAN for the screen: in full for people who verify parties, masked for everyone else. */
+function dtPartyPanOut_(pt, user) {
+  if (pt.pan && user.can('mdm.party.verify')) return String(Crypto.dec(pt.pan)).toUpperCase();
+  return pt.pan_last4 ? '******' + pt.pan_last4 : '';
+}
+/** A document's number, kept masked for a PAN card or a cheque: in full for people who verify, when it is the party's own PAN or bank account. */
+function dtDocNoOut_(d, pt, user) {
+  var no = String(d.doc_no || ''); if (no.indexOf('******') !== 0 || !user.can('mdm.party.verify')) return no;
+  var full = d.doc_kind === 'pan_card' && pt.pan ? [String(Crypto.dec(pt.pan)).toUpperCase()] : d.doc_kind === 'cancelled_cheque' ? dtBanks_(pt.id).map(function (b) { return dtDigits_(Crypto.dec(b.account_no)); }) : [];
+  return full.filter(function (v) { return dtMaskNo_(v) === no; })[0] || no;
+}
 /** The party's numbers in clear, for the checks: {gst, pan, bankNo, ifsc, legal}. */
 function dtPartyIds_(pt) {
   var main = dtBankMain_(pt.id);
@@ -160,7 +171,9 @@ function dtDocReadMatch_(doc, ids, text) {
   var judge = function (want, found, mask) {
     if (!want) return null;
     var hit = compact.indexOf(want) >= 0;
-    return { state: hit ? 'match' : (found.length ? 'differs' : 'not_found'), found: found.slice(0, 3).map(function (v) { return mask ? dtMaskNo_(v) : v; }) };
+    var o = { state: hit ? 'match' : (found.length ? 'differs' : 'not_found'), found: found.slice(0, 3).map(function (v) { return mask ? dtMaskNo_(v) : v; }) };
+    if (mask && o.state === 'differs') o.sealed = Crypto.enc(JSON.stringify(found.slice(0, 3)));   // in full for people who verify (dtDocReadOut_)
+    return o;
   };
   if (doc.doc_kind === 'gst_certificate') out.number = judge(ids.gst, pick(/\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b/g));
   if (doc.doc_kind === 'pan_card') out.number = judge(ids.pan, pick(/\b[A-Z]{5}\d{4}[A-Z]\b/g), true);
@@ -220,8 +233,13 @@ function apiPartyReadDocs_(p, user) {
   return apiPartyDocs_({ partyId: pt.id }, user);
 }
 /** The read result of a document for the screen. */
-function dtDocReadOut_(d) {
+function dtDocReadOut_(d, user) {
   var f = null; if (d.read_found) { try { f = typeof d.read_found === 'string' ? JSON.parse(d.read_found) : d.read_found; } catch (e) { f = null; } }
+  if (f) Object.keys(f).forEach(function (k) {
+    var x = f[k]; if (!x || !x.sealed) return;
+    if (user && user.can('mdm.party.verify')) x.found = JSON.parse(Crypto.dec(x.sealed));
+    delete x.sealed;
+  });
   return { status: d.read_status || '', found: f, sameAs: dtSameFile_(d) };
 }
 

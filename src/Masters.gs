@@ -124,7 +124,7 @@ function apiPartyGet_(p, user) {
   var c = Store.find('mdm.customer', function (k) { return k.party_id === pt.id; })[0], v = Store.find('mdm.vendor', function (k) { return k.party_id === pt.id; })[0];
   out.party = {
     id: pt.id, version: pt.version, name: pt.name, legal_name: dtPartyLegal_(pt), party_type: pt.party_type, business_category_id: pt.business_category_id,
-    gst_registration: pt.gst_registration, gstin: pt.gstin, pan: pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
+    gst_registration: pt.gst_registration, gstin: pt.gstin, pan: typeof dtPartyPanOut_ === 'function' ? dtPartyPanOut_(pt, user) : pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
     verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, phone: pt.primary_phone, email: pt.primary_email,
     address: dtPick_(bill, ['id', 'version', 'country_code', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'region', 'pin_code']),
     shipping: ship.map(function (a) { return dtPick_(a, ['id', 'label', 'country_code', 'address_line1', 'city', 'state_code', 'region', 'pin_code', 'is_default']); }),
@@ -227,6 +227,8 @@ function apiPartyCheck_(p, user) {
 
 function apiPartySave_(p, user) {
   var before = p.id ? Store.get('mdm.party', p.id) : null;
+  // people who verify get the PAN in full on the form: sent back unchanged it is no change, as the masked one is
+  if (before && before.pan && String(p.pan || '').toUpperCase().trim() === String(Crypto.dec(before.pan)).toUpperCase()) p = Object.assign({}, p, { pan: '' });
   if (p.id && !before) throw new DtError('not_found', 'Not found');
   var L = dtPartyLookups_(user), countries = dtCountries_(), errs = [];
   var oldC = before ? Store.find('mdm.customer', function (k) { return k.party_id === before.id; })[0] : null;

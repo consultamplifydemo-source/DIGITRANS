@@ -157,4 +157,25 @@ check('with reading off, files are not read', r.ok && global.__OCR_CALLS === c0 
 on('parties.verify_checklist', 'no');
 r = api('parties.verify', { id: ks.id, version: Store.get('mdm.party', ks.id).version }, acc);
 check('with the checklist off, verifying works as before', r.ok && Store.get('mdm.party', ks.id).verification === 'verified', r);
+
+{
+// ---- 24 Dec 2026: the PAN, account numbers and what a file shows in full for people who verify, masked for everyone else
+on('parties.read_documents', 'yes');
+const fb = ok(api('parties.save', Object.assign(party({ name: 'Full Traders', party_type: 'partnership', gstin: '', pan: 'AAAFF4321K', phone: '9847066777' }), {
+  banks: [{ holder_name: 'Full Traders', account_no: '50100099998888', account_no_confirm: '50100099998888', ifsc: 'HDFC0001234', bank_name: 'HDFC Bank', is_primary: true }],
+  documents: [Object.assign(file('PAN AAAFF4321K FULL TRADERS', 'image/jpeg'), { kind: 'pan_card' }), Object.assign(file('FULL TRADERS 50100099998888 HDFC0001234'), { kind: 'cancelled_cheque' })] }), mgr), 'full').party;
+const vRow = api('verify.list', {}, acc).data.parties.parties.find(x => x.id === fb.id), docNo = (list, k) => list.find(d => d.kind === k).no;
+check('Verify shows the PAN and account number in full', vRow.pan === 'AAAFF4321K' && vRow.banks[0].account_no === '50100099998888' && vRow.banks[0].ifsc === 'HDFC0001234', vRow);
+check('…and the documents\' numbers', docNo(vRow.documents, 'pan_card') === 'AAAFF4321K' && docNo(vRow.documents, 'cancelled_cheque') === '50100099998888', vRow.documents);
+const fa = api('parties.get', { id: fb.id }, acc).data.party, fs1 = api('parties.get', { id: fb.id }, mgr).data.party, fd = api('parties.docs', { partyId: fb.id }, buyer).data.documents;
+check('the party page shows the PAN in full to Accounts, masked to Sales', fa.pan === 'AAAFF4321K' && fs1.pan === '******321K' && fs1.banks[0].account_no === '******8888', [fa.pan, fs1.pan]);
+check('others see the documents\' numbers masked', docNo(fd, 'pan_card') === '******321K' && docNo(fd, 'cancelled_cheque') === '******8888', fd);
+const pcard = Store.find('mdm.party_document', d => d.party_id === fb.id && d.doc_kind === 'pan_card')[0], wrong = JSON.stringify(dtDocReadMatch_({ doc_kind: 'pan_card' }, { pan: 'AAAFF4321K', legal: '' }, 'PAN AAAFF4322K'));
+check('a different PAN on the file is kept masked and sealed', wrong.includes('******322K') && !wrong.includes('AAAFF4322K'), wrong);
+const seen = tok => dtDocReadOut_(Object.assign({}, pcard, { read_found: wrong }), Auth.user(tok)).found.number;
+check('…read in full by Accounts only', seen(acc).found[0] === 'AAAFF4322K' && seen(mgr).found[0] === '******322K' && !seen(mgr).sealed && !seen(acc).sealed);
+const sealed0 = Store.get('mdm.party', fb.id).pan, form = api('parties.get', { id: fb.id }, dt).data.party;
+r = api('parties.save', Object.assign({}, form, { address: Object.assign({}, form.address, { city: 'Thrissur' }), isCustomer: !!form.customer, isVendor: !!form.vendor, banks: form.banks.map(b => Object.assign({}, b, { account_no: '******' })) }), dt);
+check('saving the form with the full PAN unchanged leaves the PAN alone', r.ok && form.pan === 'AAAFF4321K' && Store.get('mdm.party', fb.id).pan === sealed0, r);
+}
 done();

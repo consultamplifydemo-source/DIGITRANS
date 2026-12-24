@@ -141,12 +141,12 @@ function dtDocsRecord_(tx, user, partyId, filed) {   // returns the new rows' id
 }
 
 function dtDocsOut_(partyId, user) {
-  var names = dtNames_();
+  var names = dtNames_(), pt = Store.get('mdm.party', partyId) || {};
   var today = dtDay_(), remind = typeof dtDxRemindDays_ === 'function' ? dtDxRemindDays_(user) : 30;
   return Store.find('mdm.party_document', function (d) { return d.party_id === partyId && d.status === 'active'; }).map(function (d) {
-    return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], title: d.label || '', no: d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at,
+    return { id: d.id, kind: d.doc_kind, label: DOC_KIND_LABEL_[d.doc_kind], title: d.label || '', no: typeof dtDocNoOut_ === 'function' ? dtDocNoOut_(d, pt, user) : d.doc_no || '', name: d.file_name, kb: dtNum_(d.size_kb), by: names[d.uploaded_by], at: d.uploaded_at,
       noFile: !d.file_ref, expires: dtBool_(d.expires), expiresOn: d.expires_on ? dtYmd_(d.expires_on) : '', state: typeof dtDocState_ === 'function' ? dtDocState_(d, today, remind) : '',
-      read: typeof dtDocReadOut_ === 'function' && d.file_ref ? dtDocReadOut_(d) : null };
+      read: typeof dtDocReadOut_ === 'function' && d.file_ref ? dtDocReadOut_(d, user) : null };
   });
 }
 
@@ -196,7 +196,7 @@ function apiPartiesUnverified_(p, user) {
   return { canRetrieve: user.can('mdm.party.documents'), mandatory: on,
     parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.verification !== 'verified' && x.status === 'active' && !x.merged_into_party_id; })
       .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); }).map(function (x) {
-        return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: x.pan_last4 ? '******' + x.pan_last4 : '', customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
+        return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: dtPartyPanOut_(x, user), customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
           by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [],
           // Drop 17.3: the checklist, the bank accounts in full, sent back
           legal: dtPartyLegal_(x), partyType: x.party_type, address: dtPartyAddrLine_(x.id), returned: x.verification === 'returned', returnedReason: x.returned_reason || '',
