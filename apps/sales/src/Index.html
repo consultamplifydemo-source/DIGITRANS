@@ -153,6 +153,9 @@ body.modal-open{overflow:hidden}
 .chip.crit{background:#B42318;color:#fff}.chip.reo{background:#FFF4E0;color:#8A4B06}
 .wv{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-left:3px solid #B45309;background:#FFF8EC;border-radius:8px}
 .notice-row{cursor:pointer}
+.pdfv{height:70vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#E9ECEF;padding:8px}
+.pdfv canvas{display:block;width:100%;margin:0 auto 8px;background:#fff;cursor:zoom-in}
+.pdfv.big canvas{width:220%;cursor:zoom-out}
 @media (min-width:960px){.modal{align-items:center}.modal .sheet{border-radius:20px}}
 /* Drop 7: one page for phone and desktop */
 .tile.grp .muted{font-weight:400}
@@ -3781,15 +3784,53 @@ function sendAddDocs() {
     if (S.vp && S.vp.partyId) { S.vp = null; PAGES.verifyParties(); } else { S.pdocs = d; drawPartyDocs(); }
   });
 }
-/* Show a filed document: images inline, PDFs in a frame, with a download. */
+/* A filed PDF, drawn by the page itself with pdf.js. Google shows this page in a sandboxed frame, where Chrome refuses its own PDF viewer
+   ("This page has been blocked by Chrome"), so never put a PDF in an iframe here; a tab of its own (docOpenBtn) is not sandboxed and works.
+   isEvalSupported stays false: a PDF comes from outside, and pdf.js before 4.2 could be made to run code from one (CVE-2024-4367). */
+var PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/', PDFJS_URL = PDFJS_BASE + 'build/pdf.min.js', PDF_PAGES_MAX = 15;
+function withPdfjs(done) {
+  if (window.pdfjsLib) return done();
+  var s = document.createElement('script'); s.src = PDFJS_URL; s.onerror = done;
+  s.onload = function () { if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_BASE + 'build/pdf.worker.min.js'; done(); };
+  document.head.appendChild(s);
+}
+function docBox() { return '<div class="pdfv" tabindex="0"><span class="muted spin">' + ms('hourglass_top') + '</span></div>'; }
+function docOpenBtn(url) { return '<button type="button" class="btn ghost" onclick="window.open(\'' + url + '\',\'_blank\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button>'; }
+/** Draws the pages of the PDF at url (a blob of this page) into the pop-up's box, one after the other; stops when the pop-up closes. */
+function docDraw(url) {
+  var box = $('#modal .pdfv'); if (!box) return;
+  var here = function () { return document.body.contains(box); }, wait = box.querySelector('.spin'), task = null;
+  var end = function () { if (wait) { wait.remove(); wait = null; } if (task) task.destroy(); };
+  var fail = function () { end(); if (here()) box.insertAdjacentHTML('beforeend', '<div class="empty">' + esc(T('msg.file_unread', 'The file could not be read')) + '</div>'); };   // after any pages already drawn, so a part is never taken for the whole
+  box.onclick = function (e) { if (e.target.tagName === 'CANVAS') box.classList.toggle('big'); };
+  withPdfjs(function () {
+    if (!here()) return; if (!window.pdfjsLib) return fail();
+    task = window.pdfjsLib.getDocument({ url: url, isEvalSupported: false, cMapUrl: PDFJS_BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS_BASE + 'standard_fonts/' });
+    task.promise.then(function (pdf) {
+      var last = Math.min(pdf.numPages, PDF_PAGES_MAX);
+      var next = function (n) {
+        if (!here()) return end();
+        if (n > last) { if (pdf.numPages > last) box.insertAdjacentHTML('beforeend', '<div class="muted" style="text-align:center">1–' + last + ' / ' + pdf.numPages + '</div>'); return end(); }
+        return pdf.getPage(n).then(function (pg) {
+          var c = document.createElement('canvas'), vp = pg.getViewport({ scale: Math.min(3, 1600 / pg.getViewport({ scale: 1 }).width) });
+          c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+          return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { box.insertBefore(c, wait); pg.cleanup(); return next(n + 1); });
+        });
+      };
+      return next(1);
+    }).catch(fail);
+  });
+}
+/* Show a filed document: images inline, PDFs drawn page by page, with Open in its own tab and a download. */
 function viewDoc(id, action) {
   call(action || 'parties.docGet', { id: id }, function (f) {
     var b64 = f.dataUrl.split(',')[1], bin = atob(b64), arr = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     var url = URL.createObjectURL(new Blob([arr], { type: f.mime }));
     openModal(opt(f.kind || "") || f.label, 'folder_open', (/^image\//.test(f.mime) ? '<img src="' + url + '" alt="' + esc(f.label) + '" style="max-width:100%;border-radius:12px">' :
-      '<iframe src="' + url + '" title="' + esc(f.label) + '" style="width:100%;height:70vh;border:1px solid var(--line);border-radius:12px"></iframe>') +
+      docBox() + docOpenBtn(url)) +
       '<a class="btn ghost" href="' + url + '" download="' + esc(f.name) + '">' + ms('download') + esc(f.name) + '</a>');
+    docDraw(url);
   });
 }
 
