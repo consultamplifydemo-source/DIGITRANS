@@ -89,7 +89,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.click('#side .sl:has-text("Verify")'); await wait(900);
   expect('Verify lists the new vendor with its three documents', (await main()).includes('Kochi Fasteners') && (await p.$$('main .mini:has-text("Retrieve")')).length === 3);
   await p.click('main .mini:has-text("Retrieve")'); await wait(900);
-  expect('a document is retrieved and shown', await p.isVisible('#modal iframe, #modal img'));
+  expect('a document is retrieved and shown', await p.isVisible('#modal .pdfv, #modal img'));
   await shot('d71-4-retrieve');
   await p.click('#modal button[aria-label]'); await wait(300);
   await p.click('main .btn:has-text("Verify")'); await wait(900);

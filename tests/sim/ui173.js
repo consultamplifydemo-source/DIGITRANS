@@ -46,7 +46,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const GC = Store.find('mdm.party_document', d => d.party_id === mt.id && d.doc_kind === 'gst_certificate' && d.status === 'active')[0].id;
   await p.setViewportSize({ width: 1366, height: 768 }); await p.evaluate(id => pvDoc(0, id), GC); await wait();
   const L = await p.locator('.pvleft').boundingBox(), R = await p.locator('.pvright').boundingBox(), m = await p.innerText('.pvleft');
-  expect('Retrieve: the details on the left, the document on the right', L.x + L.width <= R.x && R.width > L.width && await p.isVisible('.pvright iframe'));
+  expect('Retrieve: the details on the left, the document on the right', L.x + L.width <= R.x && R.width > L.width && await p.isVisible('.pvright .pdfv'));
   expect('…with what was entered', m.includes(G) && m.includes('Malabar Traders') && m.includes('Address') && m.includes('Kerala'));
   await p.check('.pvmk[data-k="genuine"]'); await p.screenshot({ path: path.join(OUT, 'ui173-r1.png') });
   await p.click('.pvleft button:has-text("Done")');
