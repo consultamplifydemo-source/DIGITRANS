@@ -995,7 +995,8 @@ function jrRights(code) {
 
 /* ---------------- module switches ---------------- */
 PAGES.modules = function () {
-  S.modPend = {}; S.ptOn = null; S.ptReason = ''; S.dashDef = null; S.dashDefAsked = false;   // Drop 25: the dashboard defaults asked again
+  S.modPend = {}; S.ptOn = null; S.ptReason = ''; S.mod = null; S.dashDef = null;
+  dashDefaultsLoad();   // sent with the modules, not after them: the page opens in one round
   call('modules.list', {}, function (d) { S.mod = d; drawModules(); });
 };
 function drawModules() {
@@ -4750,16 +4751,15 @@ function saveDashFor() {
   });
 }
 /* ---- Modules (DigiTrans only): the roles each widget starts on for in this company */
+/** Asks for the defaults quietly; whichever of this and modules.list comes back last draws the card. The modules never wait for it. */
+function dashDefaultsLoad() {
+  if (!S.me || !S.me.isDigiTrans) return;
+  var redraw = function (r) { S.dashDef = r; if (S.page === 'modules' && S.mod) { var y = window.scrollY; drawModules(); window.scrollTo(0, y); } };
+  google.script.run.withSuccessHandler(function (r) { redraw(r && r.ok ? r.data : { failed: true }); }).withFailureHandler(function () { redraw({ failed: true }); }).api('dash.defaults', {}, S.token);
+}
 function dashDefaultsCard() {
   if (!S.me || !S.me.isDigiTrans) return '';
-  if (!S.dashDef) {
-    if (!S.dashDefAsked) {
-      S.dashDefAsked = true;
-      var redraw = function (r) { S.dashDef = r; if (S.page === 'modules' && S.mod) { var y = window.scrollY; drawModules(); window.scrollTo(0, y); } };
-      google.script.run.withSuccessHandler(function (r) { redraw(r && r.ok ? r.data : { failed: true }); }).withFailureHandler(function () { redraw({ failed: true }); }).api('dash.defaults', {}, S.token);
-    }
-    return '';
-  }
+  if (!S.dashDef) return '';   // not back yet: dashDefaultsLoad draws the page again
   if (S.dashDef.failed) return '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b><span class="muted">' + ms('error', 'font-size:18px;vertical-align:-4px;color:#9A3412') + ' ' + esc(T('dash.failed', 'Could not be worked out')) + '</span></div>';
   var D = S.dashDef, names = {}; D.roles.forEach(function (r) { names[r.code] = r.name; });
   var html = '<div class="card" id="dashDefCard"><b class="row">' + ms('dashboard_customize') + esc(T('dash.defaults_title', 'Dashboard defaults')) + '</b>';
