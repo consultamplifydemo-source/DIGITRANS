@@ -72,15 +72,16 @@ if (part === 'rights') {
       // History and the edit log: a rate and the total changed, as an amendment does
       const ln = Store.find('purchase.po_line', l => l.purchase_order_id === o.id)[0];
       Tx.run('par_hist', P.sys, tx => { tx.update('purchase.po_line', ln.id, { rate: 777.5, net_rate: 777.5 }); tx.update('purchase.purchase_order', o.id, { total_value: 98765.25, taxable_value: 88888.75 }); });
+      const MONEY_RX = /(?<![\w.])(777(\.50?)?|98,?765(\.25)?|88,?888(\.75)?)(?!\w)/;   // the changed figures standing on their own: not the digits of a time (…46.777Z) or an id
       const hg = raw('history.get', { table: 'purchase.purchase_order', id: o.id }, gate.tok);
       check('gate security opens the order\'s history', hg.ok, hg.errors);
-      check('...which shows no rate or total (cf5b94e)', hg.ok && !/777|98,?765|88,?888/.test(JSON.stringify(hg.data)), hg.ok ? (JSON.stringify(hg.data).match(/.{40}(777|98765|88888).{20}/g) || []).slice(0, 3) : hg);
+      check('...which shows no rate or total (cf5b94e)', hg.ok && !MONEY_RX.test(JSON.stringify(hg.data)), hg.ok ? (JSON.stringify(hg.data).match(/.{40}(777|98765|88888).{20}/g) || []).slice(0, 3) : hg);
       const hp = raw('history.get', { table: 'purchase.purchase_order', id: o.id }, pe.tok);
-      check('the purchase executive\'s history still shows the new rate and total', hp.ok && /777/.test(JSON.stringify(hp.data)) && /98,?765/.test(JSON.stringify(hp.data)), hp.ok ? JSON.stringify(hp.data).slice(0, 300) : hp);
+      check('the purchase executive\'s history still shows the new rate and total', hp.ok && MONEY_RX.test(JSON.stringify(hp.data)) && /98,?765/.test(JSON.stringify(hp.data)), hp.ok ? JSON.stringify(hp.data).slice(0, 300) : hp);
       const logRows = Store.all('wf.audit_log').filter(a => a.record_id === o.id || a.record_id === ln.id).slice(-4);
       const masked = logRows.map(a => dtLogMask_(gate.ctx(), a)), plain = logRows.map(a => dtLogMask_(pe.ctx(), a));
-      check('the edit log masks the order\'s money for gate security, as History does', masked.length && !/777|98765|88888/.test(JSON.stringify(masked)) && /\*\*\*/.test(JSON.stringify(masked)), JSON.stringify(masked).slice(0, 300));
-      check('...and not for the purchase executive', /777/.test(JSON.stringify(plain)) && /98765/.test(JSON.stringify(plain)));
+      check('the edit log masks the order\'s money for gate security, as History does', masked.length && !MONEY_RX.test(JSON.stringify(masked)) && /\*\*\*/.test(JSON.stringify(masked)), JSON.stringify(masked).slice(0, 300));
+      check('...and not for the purchase executive', MONEY_RX.test(JSON.stringify(plain)) && /98765/.test(JSON.stringify(plain)));
     }
     // 10.29 Quick purchases: a Status filter with its choices (3244121)
     const regs = raw('registers.list', {}, pe.tok);
