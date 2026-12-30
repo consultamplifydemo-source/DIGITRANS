@@ -234,7 +234,8 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   integrity, archive. `jobHourly`: all_capitals (old records of a company on all capitals, Caps.gs), approval_reminders.
 
 ## Build and deploy
-- **Live: `dtfinance` @6, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `finance-1.3`, cut from the full system's dd-3.12 (two columns, two captions); `setupAll()` run 30 Dec 2026, a second run changed nothing. Tests `selfverify.js`, `uiselfverify.js`.
+- **Live: `dtfinance` @7, 30 Dec 2026**, commit 20a4bcc: whoever added a party corrects it while Accounts has it sent back (from main 7ce4589). No dictionary change. Tests `sentback.js`, `uisentback.js`.
+- **Before: `dtfinance` @6, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `finance-1.3`, cut from the full system's dd-3.12 (two columns, two captions); `setupAll()` run 30 Dec 2026, a second run changed nothing. Tests `selfverify.js`, `uiselfverify.js`.
 - **Before: `dtfinance` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
 - **Before: `dtfinance` @4, 28 Dec 2026**, commit 29e0759: PDFs in a pop-up (`viewDoc`) are drawn by the page with pdf.js (`docBox`, `docDraw`; from main b9b55fb), as Chrome blocks its own viewer in Google's sandboxed frame; never put a PDF in an iframe on the page. No dictionary change, no setupAll. Test `uipdfview.js`.
 - **Before: `dtfinance` @3, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` run twice in its editor on 22 Dec 2026 (the second run changed nothing). In the demo Google account, default clasp login.
