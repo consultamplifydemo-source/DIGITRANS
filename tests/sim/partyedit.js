@@ -34,7 +34,7 @@ check('Accounts changes the trade name', r.ok && Store.get('mdm.party', V.id).na
 
 // the form: identity fields read-only for such a person
 const page = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8');
-const pf = /var rid = !isNew && !can\.party \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page));
+const pf = /var rid = !isNew && !can\.party && !x\.canFix \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page));
 check('the party form shows trade name, legal name, legal form, GST number, PAN and MSME read-only to a role editor', pf);
 
 // (2) the Udyam number

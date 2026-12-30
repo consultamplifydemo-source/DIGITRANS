@@ -125,7 +125,7 @@ function apiPartyGet_(p, user) {
   out.party = {
     id: pt.id, version: pt.version, name: pt.name, legal_name: dtPartyLegal_(pt), party_type: pt.party_type, business_category_id: pt.business_category_id,
     gst_registration: pt.gst_registration, gstin: pt.gstin, pan: typeof dtPartyPanOut_ === 'function' ? dtPartyPanOut_(pt, user) : pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
-    verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, changedByMe: dtChangedByMe_(pt, 'details_changed_by', user), phone: pt.primary_phone, email: pt.primary_email,
+    verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, changedByMe: dtChangedByMe_(pt, 'details_changed_by', user), canFix: dtMayFixParty_(user, pt), phone: pt.primary_phone, email: pt.primary_email,
     address: dtPick_(bill, ['id', 'version', 'country_code', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'region', 'pin_code']),
     shipping: ship.map(function (a) { return dtPick_(a, ['id', 'label', 'country_code', 'address_line1', 'city', 'state_code', 'region', 'pin_code', 'is_default']); }),
     points: points.filter(function (x) { return !x.party_contact_id; }).map(mine),
@@ -145,7 +145,7 @@ function apiPartyGet_(p, user) {
   };
   if (typeof dtBanksOut_ === 'function') {   // Drop 17.3
     out.party.banks = dtBanksOut_(pt.id, user); out.party.returnedReason = pt.verification === 'returned' ? pt.returned_reason || '' : ''; out.party.history = dtVerifyHistory_(pt.id);
-    out.party.canBanks = user.can('mdm.party.edit'); out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
+    out.party.canBanks = user.can('mdm.party.edit') || out.party.canFix; out.party.checklist = Config.has('mdm.party_verification') && dtPvOn_(user, 'parties.verify_checklist');
   }
   out.party.archiveWhy = pt._archived ? '' : ARCHIVE_UNITS['mdm.party'].ready(pt);   // Drop 24: why Move to archive would be refused (the server's own check)
   out.party.docsMissing = out.docsRequired && typeof dtDocsMissing_ === 'function' ? dtDocsMissing_(pt) : [];   // 12 Dec 2026: verifying is refused while one is missing (apiPartyVerify_)
@@ -235,10 +235,11 @@ function apiPartySave_(p, user) {
   var oldV = before ? Store.find('mdm.vendor', function (k) { return k.party_id === before.id; })[0] : null;
   var wantC = !!p.isCustomer || !!oldC, wantV = !!p.isVendor || !!oldV;
   // Finance-only edits: credit fields of a customer, payment fields of a vendor
-  var mayParty = !before ? user.can('mdm.party.create') : (user.can('mdm.party.edit') || (oldC && user.can('mdm.customer.edit')) || (oldV && user.can('mdm.vendor.edit')));
+  var keeps = user.can('mdm.party.edit') || dtMayFixParty_(user, before);   // 30 Dec 2026: whoever added a party corrects it while it is sent back
+  var mayParty = !before ? user.can('mdm.party.create') : (keeps || (oldC && user.can('mdm.customer.edit')) || (oldV && user.can('mdm.vendor.edit')));
   // "Save contacts" is its own feature: it lets a user keep phones, emails and contact people up to date without changing the party itself,
   // and without it nobody changes the contacts of an existing party
-  var canContacts = user.can('mdm.party.contacts'), contactsOnly = false;
+  var canContacts = user.can('mdm.party.contacts') || dtMayFixParty_(user, before), contactsOnly = false;
   if (before && !mayParty && canContacts && !p.financeOnly) { contactsOnly = true; mayParty = true; }
   if (before && !mayParty) {
     if (!(L.can.credit && oldC) && !(L.can.vendorAccounts && oldV)) throw new DtError('no_access', 'msg.no_access');
@@ -268,7 +269,7 @@ function apiPartySave_(p, user) {
   var panFor = pan || (before && before.pan ? String(Crypto.dec(before.pan)).toUpperCase() : '');
   if (typeof dtIdChecks_ === 'function') dtIdChecks_(user, { gst: gst, pan: panFor, panTyped: panTyped, type: p.party_type || 'proprietorship' }, errs);
   // Drop 17.3: bank accounts (on a new party, or by those who change identity)
-  var banks = typeof dtBanksIn_ === 'function' && p.banks && (!before || user.can('mdm.party.edit')) ? dtBanksIn_(p.banks, errs, india) : null;
+  var banks = typeof dtBanksIn_ === 'function' && p.banks && (!before || keeps) ? dtBanksIn_(p.banks, errs, india) : null;
   var reg = !india ? 'overseas' : gst ? (['regular', 'composition', 'sez'].indexOf(p.gst_registration) >= 0 ? p.gst_registration : 'regular') : (p.party_type === 'individual' ? 'consumer' : 'unregistered');
 
   // address
@@ -350,7 +351,7 @@ function apiPartySave_(p, user) {
   // 12 Dec 2026 (found in the Purchase & Stores app): a customer or vendor editor without mdm.party.edit (the purchase executive) may
   // change the address and the role's own fields, but not who the party is. A change to it was kept back without a word and answered
   // Saved: now it is refused on the field.
-  if (before && !contactsOnly && !user.can('mdm.party.edit')) {
+  if (before && !contactsOnly && !keeps) {
     var idMsg = 'Only those who keep the parties can change this';
     if (p.name != null && !dtSameText_(p.name, before.name, before.company_id)) errs.push({ field: 'name', message: idMsg });
     if (p.legal_name != null && !dtSameText_(String(p.legal_name).trim() || p.name || before.name, dtPartyLegal_(before), before.company_id)) errs.push({ field: 'legal_name', message: idMsg });
@@ -392,7 +393,7 @@ function apiPartySave_(p, user) {
     if (contactsOnly) party = { id: before.id };
     else if (before) {
       if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || !dtSameText_(before.name, ch.name, before.company_id) || !dtSameText_(dtPartyLegal_(before), ch.legal_name, before.company_id))) ch.verification = 'unverified';
-      if (!user.can('mdm.party.edit')) ch = dtPick_(ch, ['primary_phone', 'primary_email', 'business_category_id']);   // identity stays with Accounts and Sales managers
+      if (!keeps) ch = dtPick_(ch, ['primary_phone', 'primary_email', 'business_category_id']);   // identity stays with Accounts and Sales managers
       // 30 Dec 2026: whoever changes what Accounts checks (who the party is, its address, bank accounts, documents) does not verify it
       var wasAddr = dtBillAddr_(before.id) || {}, newAddr = { address_line1: a.address_line1, address_line2: a.address_line2, city: a.city, district: a.district, state_code: india ? a.state_code : '', region: india ? '' : a.region, pin_code: a.pin_code, country_code: country };
       var detailsChanged = ['name', 'legal_name', 'party_type', 'gst_registration', 'gstin', 'pan_hash', 'msme_category'].some(function (k) { return ch[k] !== undefined && !dtSameDetail_(ch[k], k === 'legal_name' ? dtPartyLegal_(before) : before[k]); }) ||
@@ -477,7 +478,7 @@ function apiPartySave_(p, user) {
     var banksChanged = !!banks && dtBanksWrite_(tx, user, party.id, banks);
     if (banksChanged && before && before.verification === 'verified') tx.update('mdm.party', party.id, { verification: 'unverified' });   // Drop 17.3
     if (before && (detailsChanged || banksChanged || filed.length)) dtDetailsChanged_(tx, user, before.id, String(p.name).trim());
-    if (before && typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, before);
+    if (before && (keeps || filed.length) && typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, before);   // not on a save by someone who cannot correct it
     if (filed.length) filedIds = dtDocsRecord_(tx, user, party.id, filed);
     if (waiverAsks.length) dtWaiversRecord_(tx, user, Object.assign({}, party, { id: party.id, name: String(p.name).trim() }), waiverAsks);
     if (!before) dtUsersWith_(user, 'mdm.party.verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'New party to verify: ' + String(p.name).trim() + ' (added by ' + user.name + ')', 'verify_parties|mdm.party|' + party.id); });
@@ -536,6 +537,8 @@ function dtPartyFinance_(p, user, oldC, oldV, L) {
    verified may not verify it: mdm.party.details_changed_by, mdm.item.tax_changed_by (user ids, comma-separated; emptied by the verification). */
 function dtAddChanger_(list, user) { var a = String(list || '').split(',').filter(Boolean); if (a.indexOf(user.id) < 0) a.push(user.id); return a.join(','); }
 function dtChangedByMe_(row, col, user) { return String(row[col] || '').split(',').indexOf(user.id) >= 0; }
+/** May this person correct a party though their role does not keep parties? Whoever added it, while Accounts has it sent back to them. */
+function dtMayFixParty_(user, pt) { return !!pt && pt.verification === 'returned' && pt.created_by === user.id && user.can('mdm.party.create'); }
 /** The same detail, whatever its capitals and spaces at the ends (a company in all capitals saves them so). */
 function dtSameDetail_(x, y) { var t = function (v) { return String(v === undefined || v === null ? '' : v).trim().toLowerCase(); }; return t(x) === t(y); }
 /** Call inside a save that changed a party's checked details. The other verifiers are told once when it now waits for one of them. Returns {was, now}: the party's version, for the open form. */
