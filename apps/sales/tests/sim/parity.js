@@ -37,7 +37,7 @@ r = editParty(exec, C.id, b => { b.address = Object.assign({}, b.address, { addr
 check('party: the sales executive may still change the address', r.ok && Store.find('mdm.party_address', a => a.party_id === C.id && !a.deleted_at)[0].address_line1 === 'Broadway 7', r);
 r = editParty(acc, C.id, b => { b.name = 'Sharma Traders Kochi'; });
 check('party: Accounts changes the trade name', r.ok && Store.get('mdm.party', C.id).name === 'Sharma Traders Kochi', r);
-check('party: the form shows the identity fields read-only to a role editor', /var rid = !isNew && !can\.party \? ' disabled' : ro;/.test(page) &&
+check('party: the form shows the identity fields read-only to a role editor', /var rid = !isNew && !can\.party && !x\.canFix \? ' disabled' : ro;/.test(page) &&
   ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page)));
 { const co = Store.get('mdm.party', C.id);
   Store.apply('mdm.party', [], [{ id: co.id, row: Object.assign({}, co, { msme_category: 'micro', udyam_no: 'UDYAM-KL-07-0012345' }) }]); Store.forget('mdm.party'); }

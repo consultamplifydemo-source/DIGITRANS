@@ -32,7 +32,7 @@ r = editParty(pexec, V.id, b => { b.address = Object.assign({}, b.address, { add
 check('the purchase executive may still change the address', r.ok && Store.find('mdm.party_address', a => a.party_id === V.id && !a.deleted_at)[0].address_line1 === 'Broadway 7', r);
 r = editParty(acc, V.id, b => { b.name = 'Sharma Traders Kochi'; });
 check('Accounts changes the name', r.ok && Store.get('mdm.party', V.id).name === 'Sharma Traders Kochi', r);
-const pf = /var rid = !isNew && !can\.party \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page));
+const pf = /var rid = !isNew && !can\.party && !x\.canFix \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page));
 check('the vendor form shows name, legal form, GST number, PAN and MSME read-only to a vendor editor', pf);
 
 // (3) Udyam

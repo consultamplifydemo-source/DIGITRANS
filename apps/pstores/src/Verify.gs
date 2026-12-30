@@ -264,6 +264,12 @@ function apiPartySendBack_(p, user) {
     tx.insert('mdm.party_verification', { party_id: pt.id, outcome: 'sent_back', checks: JSON.stringify(p.checks || {}), note: reason.slice(0, 500) });
     tx.log('mdm.party', pt.id, 'update', 'Sent back for correction: ' + reason);
     var to = {}; [pt.created_by, pt.updated_by].forEach(function (u) { if (u && u !== user.id) to[u] = true; });
+    // when none of them can correct it (they left, or it came from the registration page), those who keep the parties are told
+    var company = Store.get('mdm.company', user.companyId), able = Object.keys(to).some(function (id) {
+      var u = Store.get('mdm.user', id); if (!u || u.status !== 'active') return false;
+      var c = Auth.context(u, company, ''); return c.can('mdm.party.edit') || (id === pt.created_by && c.can('mdm.party.create'));
+    });
+    if (!able) dtUsersWith_(user, 'mdm.party.edit').forEach(function (u) { if (u.id !== user.id) to[u.id] = true; });
     Object.keys(to).forEach(function (u) { dtNotify_(tx, u, 'Party sent back by ' + user.name + ': ' + pt.name + ' · ' + reason, 'verify_parties|mdm.party|' + pt.id); });
   });
   return apiPartyGet_({ id: pt.id, noLookups: true }, user);

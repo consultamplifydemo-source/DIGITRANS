@@ -1799,9 +1799,9 @@ function selGroups(id, label, groups, val, f, extra) {
 }
 PAGES.partyForm = function () {
   var d = S.pd, x = S.pf, can = d.can, isNew = !x.id, a = x.address, india = (a.country_code || 'IN') === 'IN';
-  var ro = !isNew && !can.party && !(x.customer.id && can.customer) && !(x.vendor.id && can.vendor) ? ' disabled' : '';
-  var rid = !isNew && !can.party ? ' disabled' : ro;   // 12 Dec 2026: trade and legal name, legal form, GST number, PAN and MSME stay with those who keep the parties (the server refuses them)
-  var cro = !isNew && !can.contacts ? ' disabled' : '';   // phones, emails and the contact person: the "Save contacts" feature
+  var ro = !isNew && !can.party && !x.canFix && !(x.customer.id && can.customer) && !(x.vendor.id && can.vendor) ? ' disabled' : '';
+  var rid = !isNew && !can.party && !x.canFix ? ' disabled' : ro;   // 12 Dec 2026: trade and legal name, legal form, GST number, PAN and MSME stay with those who keep the parties (the server refuses them)
+  var cro = !isNew && !can.contacts && !x.canFix ? ' disabled' : '';   // phones, emails and the contact person: the "Save contacts" feature
   var roleBtn = function (key, icon, label, allowed, locked) {
     var on = !!x[key];
     return '<button type="button" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '"' + (!allowed || locked ? ' disabled' : '') + ' onclick="S.pf.' + key + '=!S.pf.' + key + ';pfRedraw()">' + ms(on ? 'check_box' : 'check_box_outline_blank', 'font-size:20px') + ' ' + ms(icon, 'font-size:20px') + ' ' + esc(label) + '</button>';
@@ -1819,7 +1819,7 @@ PAGES.partyForm = function () {
       (cro ? '' : '<button type="button" class="iconbtn" style="color:#9A3412;width:40px;height:40px" aria-label="' + esc(I('cancel').caption) + '" onclick="ptDel(' + i + ')">' + ms('delete') + '</button>') + '</div></div>';
   };
   var html = bar(isNew ? I('new').caption + ' · ' + I('party').caption : x.name, 'groups', true) + '<main>';
-  if (!isNew && x.verification === 'returned') html += '<div class="banner bad">' + ms('assignment_return', 'font-size:28px') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason || '') + '<br><span class="muted">' + esc(T('pv.returned_hint', 'Correct it and save the party: it goes back to Accounts.')) + '</span></span></div>';
+  if (!isNew && x.verification === 'returned') html += '<div class="banner bad">' + ms('assignment_return', 'font-size:28px') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason || '') + (can.party || x.canFix ? '<br><span class="muted">' + esc(T('pv.returned_hint', 'Correct it and save the party: it goes back to Accounts.')) + '</span>' : '') + '</span></div>';
   else if (!isNew) html += '<div class="banner ' + (x.verification === 'verified' ? 'good' : '') + '">' + ms(x.verification === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
     '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b>' + (x.history && x.history[0] && x.verification === 'verified' ? '<br><span class="muted">' + esc(x.history[0].by) + ' · ' + fdate(x.history[0].at) + '</span>' : '') + (x.verification !== 'verified' && can.verify && x.changedByMe ? '<br><span class="muted">' + esc(T('msg.not_own_change', 'You changed this party: someone else verifies it')) + '</span>' : '') + '</span>' +
     (x.verification !== 'verified' && can.verify && !x.createdByMe && !x.changedByMe ? '<button class="btn" style="min-height:44px"' + (x.docsMissing && x.docsMissing.length ? ' disabled title="' + esc(T('msg.docs_missing', 'Missing') + ': ' + x.docsMissing.map(function (k) { return opt(k); }).join(', ')) + '"' : '') + ' onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';

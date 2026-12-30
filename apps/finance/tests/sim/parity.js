@@ -85,7 +85,7 @@ const today = dtYmd_(dtDay_()), S = {};
   r = editParty(tre.tok, V.id, b => { b.msme_category = 'micro'; }); check('party: ...the MSME category likewise', field(r, 'msme_category'), r);
   r = editParty(tre.tok, V.id, b => { b.address = Object.assign({}, b.address, { address_line1: 'Broadway 7' }); });
   check('party: the treasury executive may still change the address', r.ok, r);
-  check('party: the form shows the identity fields read-only to a role editor', /var rid = !isNew && !can\.party \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page)));
+  check('party: the form shows the identity fields read-only to a role editor', /var rid = !isNew && !can\.party && !x\.canFix \? ' disabled' : ro;/.test(page) && ['p_name', 'p_legal_name', 'p_party_type', 'p_gstin', 'p_pan', 'p_msme_category'].every(id => new RegExp("'" + id + "'[^\\n]*?\\brid\\b").test(page)));
   const co = Store.get('mdm.party', V.id);
   Store.apply('mdm.party', [], [{ id: co.id, row: Object.assign({}, co, { msme_category: 'micro', udyam_no: 'UDYAM-KL-07-0012345' }) }]); Store.forget('mdm.party'); Store._memo = {};
   r = editParty(acm.tok, V.id, b => { b.address = Object.assign({}, b.address, { city: 'Ernakulam' }); });
