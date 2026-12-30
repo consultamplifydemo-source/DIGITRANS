@@ -122,8 +122,8 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
 - Also: 10.24 TDS deducted (expense bills), 11.01 credit notes, 11.02 cheques returned, 11.03 advances, 11.04 refund vouchers,
   10.13 audit trail, 12.02 related parties (bills, expense bills, money).
 
-## The dictionary is a subset of dd-3.08
-- `tools/dictionary/source/dd-3.08.json` is the full system's `tests/sim/dictionary.json` (dd-3.04 until 13 Dec 2026; the move added only the dashboard tables, rights and captions, the four `app.` captions of main's Reports 8 and Lang 9, and `fin.statement.view` for the GM and Director). `source/tables.txt` lists the tables
+## The dictionary is a subset of dd-3.12
+- `tools/dictionary/source/dd-3.12.json` (dd-3.08 until 30 Dec 2026) is the full system's `tests/sim/dictionary.json` (dd-3.04 until 13 Dec 2026; the move added only the dashboard tables, rights and captions, the four `app.` captions of main's Reports 8 and Lang 9, and `fin.statement.view` for the GM and Director). `source/tables.txt` lists the tables
   kept (137 tables, 2,677 columns; 111 columns dropped from kept tables, 227 tables left out; 386 rights, 36 roles).
   `source/app.json` has `modules`, `text_drop`, `text_keep` (33 captions of dropped groups that kept screens name), `exclude`
   (expense claims, stock NRV, provision runs, inter-company notes and settlements, transfer invoices), `extra_perms`
@@ -153,7 +153,7 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`finance.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `finance-1.2`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
+- **Version:** the dictionary is `finance-1.3` (30 Dec 2026: who changed what is verified); before, `finance-1.2`. `finance-1.0` was installed as dtfinance on 12 Dec 2026 (3cb14dd); 1.1 (13 Dec 2026)
   brings the Lang 9 captions; 1.2 (13 Dec 2026) is cut from dd-3.08 and brings the dashboards (Drops 25, 25.1). setupAll copies the dictionary into the config only when this version differs from the one it recorded
   (`dtSyncDictionary_`), so every dictionary change now raises it (`subset.py finance-<next>` and `DT.DD_VERSION`, then `setupAll()`).
 
@@ -234,7 +234,8 @@ Each report is listed and run only for holders of its right (`dtRegAllowed_`); t
   integrity, archive. `jobHourly`: all_capitals (old records of a company on all capitals, Caps.gs), approval_reminders.
 
 ## Build and deploy
-- **Live: `dtfinance` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
+- **Live: `dtfinance` @6, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `finance-1.3`, cut from the full system's dd-3.12 (two columns, two captions): **run `setupAll()` once**. Tests `selfverify.js`, `uiselfverify.js`.
+- **Before: `dtfinance` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
 - **Before: `dtfinance` @4, 28 Dec 2026**, commit 29e0759: PDFs in a pop-up (`viewDoc`) are drawn by the page with pdf.js (`docBox`, `docDraw`; from main b9b55fb), as Chrome blocks its own viewer in Google's sandboxed frame; never put a PDF in an iframe on the page. No dictionary change, no setupAll. Test `uipdfview.js`.
 - **Before: `dtfinance` @3, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` run twice in its editor on 22 Dec 2026 (the second run changed nothing). In the demo Google account, default clasp login.
 - Before: `dtfinance` @2, 14 Dec 2026, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.

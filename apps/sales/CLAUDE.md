@@ -53,8 +53,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   currencies, finance screens (chart, vouchers, books, GST and TDS returns, bank reconciliation, fixed assets, budgets, year end),
   operations (production, service, projects and timesheets), tasks and messages, documents and licences, group trading.
 
-## The dictionary is a strict subset of dd-3.09
-- `tools/dictionary/source/dd-3.09.json` is the full system's `tests/sim/dictionary.json` at 4a20296 (dd-3.08 until 22 Dec 2026, dd-3.04 until 13 Dec 2026; main's dd-3.10 adds only R&D, which this app does not have). `source/tables.txt` lists the tables
+## The dictionary is a strict subset of dd-3.12
+- `tools/dictionary/source/dd-3.12.json` (dd-3.09 until 30 Dec 2026) is the full system's `tests/sim/dictionary.json` at 4a20296 (dd-3.08 until 22 Dec 2026, dd-3.04 until 13 Dec 2026; main's dd-3.10 adds only R&D, which this app does not have). `source/tables.txt` lists the tables
   kept (129 tables, 2,551 columns; 92 columns dropped from kept tables, 235 tables left out), `source/app.json` has `modules`,
   `text_drop` (caption groups of modules left out), `text_keep` (single captions of those groups a kept screen still names, such as
   the agreement screens' `bg.*`), `exclude`, `extra_perms`, `keep_perms` (exact rights kept though their module is not:
@@ -72,7 +72,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and `EXTRACT.md`.
   Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` (empty today) for a
   renamed or dropped column of a tab holding data, run the tests (`sales.js` first), deploy, run `setupAll()`.
-- **Version:** the dictionary is `sales-1.2` (22 Dec 2026, parity 26: the Owner holds `mdm.item_checklist.create` and `.edit`; was `sales-1.1` from 13 Dec 2026, `sales-1.0` before). The coordinator found that `dtSyncDictionary_`
+- **Version:** the dictionary is `sales-1.3` (30 Dec 2026: who changed what is verified); before, `sales-1.2` (22 Dec 2026, parity 26: the Owner holds `mdm.item_checklist.create` and `.edit`; was `sales-1.1` from 13 Dec 2026, `sales-1.0` before). The coordinator found that `dtSyncDictionary_`
   (Setup.gs) returns at once while the script property `DD_VERSION` equals the dictionary's version, and the captions are topped up
   from the config's `dd_ui_text` tab, which only that copy fills: on an unchanged version a live system (dtsales) would never get
   new captions or tables. So every change to the dictionary raises the version, here for the Lang 9 captions and the two dashboard
@@ -155,7 +155,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   (overdue customers), integrity, archive. `jobHourly`: approval_reminders.
 
 ## Build and deploy
-- **Live: `dtsales` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
+- **Live: `dtsales` @6, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `sales-1.3`, cut from the full system's dd-3.12 (two columns, two captions): **run `setupAll()` once**. Tests `selfverify.js`, `uiselfverify.js`.
+- **Before: `dtsales` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
 - **Before: `dtsales` @4, 28 Dec 2026**, commit 29e0759: PDFs in a pop-up (`viewDoc`) are drawn by the page with pdf.js (`docBox`, `docDraw`; from main b9b55fb), as Chrome blocks its own viewer in Google's sandboxed frame; never put a PDF in an iframe on the page. No dictionary change, no setupAll. Test `uipdfview.js`.
 - **Before: `dtsales` @3, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` run twice in its editor on 22 Dec 2026 (the second run changed nothing). In the demo Google account, default clasp login.
 - Before: `dtsales` @2, 14 Dec 2026, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.

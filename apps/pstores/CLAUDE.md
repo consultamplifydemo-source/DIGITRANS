@@ -31,8 +31,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
 - **Not here:** customers and sales, HR and payroll, EXIM, finance screens (chart, vouchers, books, GST and TDS returns, bank
   reconciliation, fixed assets, budgets, year end), production, industry modules, tasks and messages, group companies and trading.
 
-## The dictionary is a strict subset of dd-3.10
-- `tools/dictionary/source/dd-3.10.json` is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
+## The dictionary is a strict subset of dd-3.12
+- `tools/dictionary/source/dd-3.12.json` (dd-3.10 until 30 Dec 2026) is the full system's `tests/sim/dictionary.json`. `source/tables.txt` lists the tables
   kept (152 tables; 54 columns dropped from kept tables), `source/app.json` has `modules`, `text_drop` (caption groups of
   modules left out), `text_keep` (single captions of those groups a kept screen still names), `exclude`, `extra_perms`.
   `source/captions.json` holds the app's own captions, all three languages, only in the key group **`app.`** (`app.reports`,
@@ -46,7 +46,7 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   standard library only; see `../../tools/apps/README.md`). This writes `src/Dictionary.gs`, `tests/sim/dictionary.json` and
   `EXTRACT.md`. Then raise `DT.DD_VERSION` in `Util.gs` to the same string, add a `DT_MIGRATIONS` entry in `Setup.gs` for a
   renamed or dropped column of a tab holding data, run the tests, deploy, run `setupAll()`.
-- **Version:** `pstores-1.4` (22 Dec 2026: cut from dd-3.10; the owner holds `mdm.item_checklist.create` and `.edit` (main 4a20296); the setting `text.capitals` is seeded, not a dictionary row; the R&D captions of dd-3.10 are left out by `text_drop` `rnd`, though the choice lists of kept columns (department D7, number series `rnd_*`, `transaction_schema` rnd) and the action caption `grp_rnd` come with the columns and rows as they are in dd-3.10. 1.3, 13 Dec 2026: cut from dd-3.08; the dashboards' tables `mdm.user_widget`, `cfg.dashboard_widget`, their rights and captions; the Lang 9 `app.` captions now come from the full dictionary, so `captions.json` keeps six; 1.2 was pass 9's 28 `app.` captions, 1.1 pass 8's `app.award_early`), raised once dtstores was installed in the demo
+- **Version:** `pstores-1.5` (30 Dec 2026: who changed what is verified); before, `pstores-1.4` (22 Dec 2026: cut from dd-3.10; the owner holds `mdm.item_checklist.create` and `.edit` (main 4a20296); the setting `text.capitals` is seeded, not a dictionary row; the R&D captions of dd-3.10 are left out by `text_drop` `rnd`, though the choice lists of kept columns (department D7, number series `rnd_*`, `transaction_schema` rnd) and the action caption `grp_rnd` come with the columns and rows as they are in dd-3.10. 1.3, 13 Dec 2026: cut from dd-3.08; the dashboards' tables `mdm.user_widget`, `cfg.dashboard_widget`, their rights and captions; the Lang 9 `app.` captions now come from the full dictionary, so `captions.json` keeps six; 1.2 was pass 9's 28 `app.` captions, 1.1 pass 8's `app.award_early`), raised once dtstores was installed in the demo
   account with 1.0; run `setupAll()` after deploying. Raise it with every later change of the dictionary.
 
 ## Code differences from the full system
@@ -108,7 +108,8 @@ makes config, data, documents, backup and `<code>_config`, sets `CLIENT_CODE`, a
 `digitrans.admin` (temporary PIN `246810`, changed at first sign-in) is the one that switches modules.
 
 ## Build and deploy
-- **Live: `dtstores` @7, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`. `parity.js` looks for its changed figures standing on their own (`MONEY_RX`), so the digits of a time or an id no longer fail it.
+- **Live: `dtstores` @8, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `pstores-1.5`, cut from the full system's dd-3.12 (two columns, two captions): **run `setupAll()` once**. Tests `selfverify.js`, `uiselfverify.js`.
+- **Before: `dtstores` @7, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`. `parity.js` looks for its changed figures standing on their own (`MONEY_RX`), so the digits of a time or an id no longer fail it.
 - **Before: `dtstores` @6, 28 Dec 2026**, commit 29e0759: PDFs in a pop-up (`viewDoc`) are drawn by the page with pdf.js (`docBox`, `docDraw`; from main b9b55fb), as Chrome blocks its own viewer in Google's sandboxed frame; never put a PDF in an iframe on the page. No dictionary change, no setupAll. Test `uipdfview.js`.
 - **Before: `dtstores` @5, 22 Dec 2026**, from merged commit c8d85d8 of `claude/dept-apps-9b4051` (main's fixes up to 44526e5, without R&D); `setupAll()` run twice in its editor on 22 Dec 2026 (the second run changed nothing). In the demo Google account, default clasp login.
 - Before: `dtstores` @4, 14 Dec 2026, from merged commit 6dc4508 of `claude/dept-apps-9b4051` (parity with main: its security, bad-input, Lang 9, jobs and screen fixes, and Drops 24.5, 25 and 25.1 with this app's dashboards); `setupAll()` run in the editor afterwards. In the demo Google account, default clasp login.
