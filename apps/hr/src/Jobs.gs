@@ -45,6 +45,30 @@ var Jobs = {
   }
 };
 
+/**
+ * 31 Dec 2026: the background jobs that stopped running, [{job, at}] (at null = never ran). Google can disable a trigger without a word, and
+ * a disabled trigger still counts as there for setupAll. Worked out from the steps' own records each time the DigiTrans account
+ * opens the app (me), not by a job, so it shows even when every job stopped. A trigger is late when none of its steps ran within
+ * `hours`; time counts from the oldest record, or from the company's making while no job has run.
+ */
+var JOBS_WATCH_ = [
+  { job: 'quick', hours: 2, steps: ['recovery', 'all_capitals'] },   // jobDispatcher, every 15 minutes (recovery is also a step of the night); this app has no hourly job
+  { job: 'nightly', hours: 30, steps: ['settings', 'integrity', 'backup'] }
+];
+function dtJobsLate_() {
+  try { if (PropertiesService.getScriptProperties().getProperty('COPY_KIND') === 'records') return []; } catch (e) {}   // a copy with the records runs no jobs
+  var last = {}, began = null, now = Date.now(), at = function (d) { var t = d ? new Date(d).getTime() : NaN; return isNaN(t) ? 0 : t; };
+  Store.all('cfg.job_state').forEach(function (j) {
+    var k = String(j.job).split('@')[0], ran = at(j.last_run_at), made = at(j.created_at) || ran;
+    if (ran > (last[k] || 0)) last[k] = ran;
+    if (made && (began === null || made < began)) began = made;
+  });
+  if (began === null) Store.acrossCompanies(function () { Store.all('mdm.company').forEach(function (c) { var t = at(c.created_at); if (t && (began === null || t < began)) began = t; }); });
+  return JOBS_WATCH_.map(function (w) { return { job: w.job, hours: w.hours, at: Math.max.apply(null, w.steps.map(function (s) { return last[s] || 0; })) }; })
+    .filter(function (w) { return now - (w.at || began || now) > w.hours * 3600000; })
+    .map(function (w) { return { job: w.job, at: w.at ? new Date(w.at).toISOString() : null }; });
+}
+
 // ---------------------------------------------------------------- recovery
 var DT_RECOVERY_AFTER_MS_ = 7 * 60000;   // Apps Script stops a run after 6 minutes
 

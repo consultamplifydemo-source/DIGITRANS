@@ -457,6 +457,7 @@ function apiMe_(p, user) {
     isDigiTrans: user.isDigiTrans, mustChange: user.mustChange, tiles: tiles, layout: 'grouped', dashDepts: dashDepts, groups: TILE_GROUPS, waiting: 0, ui: uiBundleFor_(user.lang, p && p.uiv), logo: dtLogo_(user.companyId), colours: dtColours_(user.companyId), unread: dtUnread_(user),
     hist: dtHistTablesFor_(user),   // Drop 24: the record screens whose History button shows
     may: {},   // Drop 24: rights the page checks before showing a button (the full system's list holds only vouchers, not in this app)
+    jobsLate: user.isDigiTrans && typeof dtJobsLate_ === 'function' ? dtJobsLate_() : [],   // 31 Dec 2026: background jobs that stopped, told to DigiTrans only
     employee: emp ? { id: emp.id, code: emp.employee_code, needsProfile: dtNeedsProfile_(user, emp) } : null };
 }
 

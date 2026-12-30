@@ -19,5 +19,12 @@
  {"key": "app.gstr1_8", "en": "8 Nil rated and exempt", "hi": "8 शून्य दर और छूट प्राप्त", "ml": "8 പൂജ്യം നിരക്കും ഒഴിവാക്കിയവയും"},
  {"key": "app.lead_by_stage", "en": "By stage", "hi": "चरण के अनुसार", "ml": "ഘട്ടം തിരിച്ച്"},
  {"key": "app.lead_by_source", "en": "By how they came", "hi": "कैसे आए, उसके अनुसार", "ml": "എങ്ങനെ വന്നു എന്നതനുസരിച്ച്"},
- {"key": "app.gstr1_9b", "en": "9B Credit notes", "hi": "9B क्रेडिट नोट", "ml": "9B ക്രെഡിറ്റ് നോട്ടുകൾ"}
+ {"key": "app.gstr1_9b", "en": "9B Credit notes", "hi": "9B क्रेडिट नोट", "ml": "9B ക്രെഡിറ്റ് നോട്ടുകൾ"},
+ {"key": "app.job_stopped", "en": "Background jobs have stopped", "hi": "बैकग्राउंड काम रुक गए हैं", "ml": "പശ്ചാത്തല ജോലികൾ നിന്നുപോയി"},
+ {"key": "app.job_quick", "en": "Every 15 minutes", "hi": "हर 15 मिनट", "ml": "ഓരോ 15 മിനിറ്റിലും"},
+ {"key": "app.job_hourly", "en": "Every hour", "hi": "हर घंटे", "ml": "ഓരോ മണിക്കൂറിലും"},
+ {"key": "app.job_nightly", "en": "Every night", "hi": "हर रात", "ml": "എല്ലാ രാത്രിയും"},
+ {"key": "app.job_last", "en": "last ran", "hi": "पिछली बार चला", "ml": "അവസാനം ഓടിയത്"},
+ {"key": "app.job_never", "en": "never ran", "hi": "कभी नहीं चला", "ml": "ഒരിക്കലും ഓടിയിട്ടില്ല"},
+ {"key": "app.job_fix", "en": "In Apps Script, open Triggers, delete the ones marked Disabled, then run setupAll. It makes them again.", "hi": "Apps Script में Triggers खोलें, Disabled लिखे काम हटाएँ, फिर setupAll चलाएँ। वह उन्हें फिर बना देता है।", "ml": "Apps Script-ൽ Triggers തുറക്കുക, Disabled എന്നുള്ളവ നീക്കുക, പിന്നെ setupAll ഓടിക്കുക. അത് അവ വീണ്ടും ഉണ്ടാക്കും."}
 ]

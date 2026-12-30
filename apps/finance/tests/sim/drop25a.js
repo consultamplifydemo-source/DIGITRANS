@@ -1,5 +1,5 @@
 // Drop 25 task 1 and Drop 25.1, as the Finance app has them: the dashboard tables, rights and captions in the dictionary
-// (finance-1.3, cut from dd-3.08); a department opens on its dashboard (me.dashDepts, no dashboard tile); Home always shows
+// (finance-1.4, cut from dd-3.08); a department opens on its dashboard (me.dashDepts, no dashboard tile); Home always shows
 // departments; Management is a department (Consolidated accounts and Reporting move there); the Home screen switch is retired.
 // The app has Sales (bills, credit notes), Accounts and Management widgets only: no Purchase, Stores, HR or Production dashboard.
 const fs = require('fs');
@@ -13,7 +13,7 @@ const cash = mk('Cyril', 'cyril25a@demo.in', ['CASHIER'], '604143');
 const can = (tok, c) => Auth.user(tok).can(c);
 check('table mdm.user_widget exists', Config.has('mdm.user_widget'));
 check('table cfg.dashboard_widget exists', Config.has('cfg.dashboard_widget'));
-check('the dictionary is finance-1.3 (setupAll copies a changed dictionary only when the version moves)', DT.DD_VERSION === 'finance-1.3' && DT_DICTIONARY_VERSION === 'finance-1.3');
+check('the dictionary is finance-1.4 (setupAll copies a changed dictionary only when the version moves)', DT.DD_VERSION === 'finance-1.4' && DT_DICTIONARY_VERSION === 'finance-1.4');
 check('GM holds mdm.user_widget.lock', can(gm, 'mdm.user_widget.lock'));
 check('CLIENT_SUPER holds mdm.user_widget.lock', can(sup, 'mdm.user_widget.lock'));
 check('ACC_MGR lacks mdm.user_widget.lock', !can(acc, 'mdm.user_widget.lock'));

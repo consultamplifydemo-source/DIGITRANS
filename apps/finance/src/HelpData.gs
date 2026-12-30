@@ -749,14 +749,14 @@ var HELP_TOPICS = [
     rel: ['finals', 'registers'] },
 
   { id: 'copy_system', g: 'admin', tiles: ['copy_system'], icon: 'folder_copy', pages: ['copySystem'], t: 'Copy this system', by: ['cfg.module_switch.switch'],
-    kw: 'copy clone new client training test system duplicate blank',
+    kw: 'copy clone new client training test system duplicate blank background jobs stopped trigger disabled',
     sum: 'Make another system for a new client, or one to train or test on. Only DigiTrans can.',
     steps: [
       ['Pick what to copy', 'Our set-up without records or people, a blank system, or everything.'],
       ['Give it a code', 'The code names its folder and files. Make the copy, and wait until every file is done.'],
       ['Start it', 'Follow the steps shown: open its script, run startCopy, deploy it, sign in and complete the Company page.']
     ],
-    ifs: [['It stopped in the middle', 'Remove the new folder in Drive and start again.'], ['The sealed values are missing', 'They are never copied. Enter them in the copy if they are needed.']],
+    ifs: [['It stopped in the middle', 'Remove the new folder in Drive and start again.'], ['The sealed values are missing', 'They are never copied. Enter them in the copy if they are needed.'], ['Home says background jobs have stopped', 'Google sometimes disables a background job without telling anyone. Only the DigiTrans account sees the warning: which jobs stopped and when each last ran. Open the script, then Triggers, delete the ones marked Disabled and run setupAll: it makes them again. The warning goes once they have run. It appears after 2 hours without the 15-minute job, 4 hours without the hourly one and 30 hours without the nightly one.']],
     tips: ['A copy never changes this system.'],
     rel: ['switches'] },
 

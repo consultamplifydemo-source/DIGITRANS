@@ -904,12 +904,20 @@ var TILE_COLORS = { order: ['var(--brand-tint)', 'var(--brand)'], deliver: ['#E4
   settings: ['#ECEDE8', '#3A3F3C'], departments: ['#F1E8F7', '#5B2C83'], dispose: ['#FDE8E8', '#9A3412'], freight: ['#FFF4E0', '#8A4B06'], refunds: ['#FCEBDD', '#8A3B0B'],
   checks: ['#E5F2E3', '#2F6B27'], checklists: ['#E5F2E3', '#2F6B27'], categories: ['#ECEDE8', '#3A3F3C'], imports: ['#E4ECF8', '#1D4E89'], group_entities: ['#F1E8F7', '#5B2C83'],
   employees: ['#FCEBDD', '#8A3B0B'], org_chart: ['#F1E8F7', '#5B2C83'], work_sites: ['#E5F2E3', '#2F6B27'], my_profile: ['var(--brand-tint)', 'var(--brand)'], profile_changes: ['#E4ECF8', '#1D4E89'] };
+/** 31 Dec 2026: for the DigiTrans account, the background jobs that stopped running (dtJobsLate_), since when, and what to do. */
+function jobsLateBox() {
+  var rows = S.me.jobsLate || []; if (!rows.length) return '';
+  var name = { quick: T('app.job_quick', 'Every 15 minutes'), hourly: T('app.job_hourly', 'Every hour'), nightly: T('app.job_nightly', 'Every night') };
+  return '<div class="banner" id="jobslate" role="alert">' + ms('sync_problem', 'font-size:30px;color:#B42318') + '<span class="grow"><b>' + esc(T('app.job_stopped', 'Background jobs have stopped')) + '</b>' +
+    rows.map(function (r) { return '<br>' + esc(name[r.job] || r.job) + ': ' + esc(r.at ? T('app.job_last', 'last ran') + ' ' + fdate(r.at) : T('app.job_never', 'never ran')); }).join('') +
+    '<br><span class="muted">' + esc(T('app.job_fix', 'In Apps Script, open Triggers, delete the ones marked Disabled, then run setupAll. It makes them again.')) + '</span></span></div>';
+}
 PAGES.home = function () {
   var me = S.me;
   var tiles = homeTiles();
   $('#app').innerHTML = '<header class="bar">' + (logoImg() || ms('home')) + '<h1>' + esc(me.company) + '</h1>' + coSwitchBtn() + helpBtn() + '<button class="iconbtn" onclick="signOut()" aria-label="' + esc(I('sign_out').caption) + '">' + ms('logout') + '</button></header>' +
     '<div class="hello"><span class="big">' + esc(me.name) + '</span>' + langButtons() + '</div>' +
-    '<main>' +
+    '<main>' + jobsLateBox() +
     (me.waiting ? '<div class="banner" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'approvals\')">' + ms('hourglass_top', 'font-size:30px;color:#B45309') + '<span class="grow"><b>' + esc(T('page.approvals', 'Waiting for you')) + '</b></span><span class="chip" style="background:#B45309;color:#fff">' + me.waiting + '</span></div>' : '') +
     (me.stockAlerts && (me.stockAlerts.critical || me.stockAlerts.reorder) ? '<div class="banner' + (me.stockAlerts.critical ? ' blink' : '') + '" role="button" tabindex="0" style="cursor:pointer" onclick="go(\'stockAlerts\')">' + ms('notification_important', 'font-size:30px;color:#B42318') + '<span class="grow"><b>' + esc(T('page.stock_alerts', 'Stock alerts')) + '</b><br>' +
       [me.stockAlerts.critical ? me.stockAlerts.critical + ' ' + esc(opt('critical')) : '', me.stockAlerts.reorder ? me.stockAlerts.reorder + ' ' + esc(opt('reorder')) : ''].filter(Boolean).join(' · ') + '</span></div>' : '') +

@@ -480,6 +480,7 @@ function apiMe_(p, user) {
     stockAlerts: typeof dtStockAlertCounts_ === 'function' ? dtStockAlertCounts_(user) : null, critUnread: dtCritUnread_(user), creditGroups: user.modules.X10 !== false && user.can('mdm.customer.view') && user.can('mdm.customer.credit.edit'), kinds: user.can('mdm.business_category.create') || user.can('mdm.business_category.edit'),   // Drop 17.8: Parties › Shared credit limits
    
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
+    jobsLate: user.isDigiTrans && typeof dtJobsLate_ === 'function' ? dtJobsLate_() : [],   // 31 Dec 2026: background jobs that stopped, told to DigiTrans only
     may: dtMeRights_(user) };   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
 }
 /** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,

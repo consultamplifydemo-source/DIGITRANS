@@ -499,6 +499,7 @@ function apiMe_(p, user) {
    
     hist: typeof dtHistTablesFor_ === 'function' ? dtHistTablesFor_(user) : {},   // Drop 24: the record screens whose History button shows
     caps: typeof dtCapsMode_ === 'function' ? dtCapsMode_(user.companyId) : 'first',   // 21 Dec 2026 (main 824243b): how typed text is kept
+    jobsLate: user.isDigiTrans && typeof dtJobsLate_ === 'function' ? dtJobsLate_() : [],   // 31 Dec 2026: background jobs that stopped, told to DigiTrans only
     may: dtMeRights_(user) };   // Drop 24: rights the page checks before showing a button on a screen whose list sends no flag
 }
 /** Drop 24: the rights the page checks before drawing a button on a screen whose own answer carries no flag (the button crawl,

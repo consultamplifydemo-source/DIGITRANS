@@ -39,7 +39,7 @@ ok(api('stat.fileSave', { period, kind: 'pf_ecr', filedOn: day(-2), reference: '
 H.run = Store.get('hr.payroll_run', rid);
 // a leave request by Anu (unpaid: no balance is credited until the nightly job), waiting for her line manager
 const lt = Store.find('mdm.leave_type', x => x.company_id === H.co && x.code === 'LOP')[0];
-let wd = 10; while (!api('leave.preview', { typeId: lt.id, from: day(wd), to: day(wd) }, t.T.anu).ok && wd < 20) wd++;
+let wd = 10; while ((new Date(day(wd) + 'T12:00:00').getDay() % 6 === 0 || !api('leave.preview', { typeId: lt.id, from: day(wd), to: day(wd) }, t.T.anu).ok) && wd < 20) wd++;   // never a weekend: the preview answers ok there too
 ok(api('leave.ask', { typeId: lt.id, from: day(wd), to: day(wd), reason: 'Family function' }, t.T.anu), 'leave');
 // expense claims: one approved and repaid by bank, one waiting
 let c = ok(api('expclaims.save', { purpose: 'Client visit', lines: [{ expense_date: day(-2), kind: 'travel', description: 'Bus', amount: 150 }] }, t.T.anu), 'claim');

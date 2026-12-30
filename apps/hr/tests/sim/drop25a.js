@@ -14,7 +14,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const can = (tok, c) => Auth.user(tok).can(c);
   check('table mdm.user_widget exists', Config.has('mdm.user_widget'));
   check('table cfg.dashboard_widget exists', Config.has('cfg.dashboard_widget'));
-  check('DD_VERSION is hr-1.2 or later', /^hr-1\.(\d+)$/.test(DT.DD_VERSION) && Number(DT.DD_VERSION.split('.')[1]) >= 2, DT.DD_VERSION);
+  check('DD_VERSION is hr-1.3 or later', /^hr-1\.(\d+)$/.test(DT.DD_VERSION) && Number(DT.DD_VERSION.split('.')[1]) >= 2, DT.DD_VERSION);
   check('GM holds mdm.user_widget.lock', can(gm, 'mdm.user_widget.lock'));
   check('CLIENT_SUPER holds mdm.user_widget.lock', can(sup, 'mdm.user_widget.lock'));
   check('HR_MGR lacks mdm.user_widget.lock', !can(hm, 'mdm.user_widget.lock'));

@@ -23,7 +23,7 @@ const dd = vm.runInContext('dtDictionary_()', ctx);
 const left = vm.runInContext('DT_LEFT_OUT', ctx);
 const mine = dd.tabs;
 const onDisk = JSON.parse(fs.readFileSync(path.join(app, 'tests/sim/dictionary.json'), 'utf8'));
-check('version is finance-1.3 (1.0 was installed as dtfinance on 12 Dec 2026; 1.1 brings the Lang 9 captions, 1.2 the dashboards from dd-3.08, 1.3 who changed what is verified, from dd-3.12)', dd.version === 'finance-1.3' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'finance-1.3' && /DD_VERSION: 'finance-1\.3'/.test(fs.readFileSync(path.join(app, 'src/Util.gs'), 'utf8')));
+check('version is finance-1.4 (1.0 was installed as dtfinance on 12 Dec 2026; 1.1 brings the Lang 9 captions, 1.2 the dashboards from dd-3.08, 1.3 who changed what is verified, from dd-3.12, 1.4 the warning that background jobs stopped)', dd.version === 'finance-1.4' && vm.runInContext('DT_DICTIONARY_VERSION', ctx) === 'finance-1.4' && /DD_VERSION: 'finance-1\.4'/.test(fs.readFileSync(path.join(app, 'src/Util.gs'), 'utf8')));
 check('tests/sim/dictionary.json is the same as the one in Dictionary.gs', JSON.stringify(onDisk) === JSON.stringify(mine));
 
 const rows = (tabs, k) => { const [h, ...r] = tabs[k]; return r.map(x => Object.fromEntries(h.map((c, i) => [c, x[i]]))); };

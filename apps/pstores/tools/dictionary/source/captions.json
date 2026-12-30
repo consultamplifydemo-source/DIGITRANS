@@ -4,5 +4,12 @@
  {"key": "app.reports_stores", "en": "Stores", "hi": "स्टोर", "ml": "സ്റ്റോറുകൾ"},
  {"key": "app.reports_checks", "en": "Checks", "hi": "जाँच", "ml": "പരിശോധനകൾ"},
  {"key": "app.not_checked", "en": "Not checked", "hi": "जाँचा नहीं गया", "ml": "പരിശോധിച്ചിട്ടില്ല"},
- {"key": "app.cs_record_bill", "en": "Record this month's bill", "hi": "इस महीने का बिल दर्ज करें", "ml": "ഈ മാസത്തെ ബിൽ രേഖപ്പെടുത്തുക"}
+ {"key": "app.cs_record_bill", "en": "Record this month's bill", "hi": "इस महीने का बिल दर्ज करें", "ml": "ഈ മാസത്തെ ബിൽ രേഖപ്പെടുത്തുക"},
+ {"key": "app.job_stopped", "en": "Background jobs have stopped", "hi": "बैकग्राउंड काम रुक गए हैं", "ml": "പശ്ചാത്തല ജോലികൾ നിന്നുപോയി"},
+ {"key": "app.job_quick", "en": "Every 15 minutes", "hi": "हर 15 मिनट", "ml": "ഓരോ 15 മിനിറ്റിലും"},
+ {"key": "app.job_hourly", "en": "Every hour", "hi": "हर घंटे", "ml": "ഓരോ മണിക്കൂറിലും"},
+ {"key": "app.job_nightly", "en": "Every night", "hi": "हर रात", "ml": "എല്ലാ രാത്രിയും"},
+ {"key": "app.job_last", "en": "last ran", "hi": "पिछली बार चला", "ml": "അവസാനം ഓടിയത്"},
+ {"key": "app.job_never", "en": "never ran", "hi": "कभी नहीं चला", "ml": "ഒരിക്കലും ഓടിയിട്ടില്ല"},
+ {"key": "app.job_fix", "en": "In Apps Script, open Triggers, delete the ones marked Disabled, then run setupAll. It makes them again.", "hi": "Apps Script में Triggers खोलें, Disabled लिखे काम हटाएँ, फिर setupAll चलाएँ। वह उन्हें फिर बना देता है।", "ml": "Apps Script-ൽ Triggers തുറക്കുക, Disabled എന്നുള്ളവ നീക്കുക, പിന്നെ setupAll ഓടിക്കുക. അത് അവ വീണ്ടും ഉണ്ടാക്കും."}
 ]

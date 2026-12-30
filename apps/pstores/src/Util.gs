@@ -8,7 +8,7 @@ var DT = {
   CONFIG_NAME: 'pstores_config',
   HASH_ROUNDS: 2000,
   MAX_ROWS_FORMAT: 1000,
-  DD_VERSION: 'pstores-1.5',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
+  DD_VERSION: 'pstores-1.6',              // raise whenever dd_table or dd_column changes, so cached copies are dropped
   SESSION_TOUCH_MS: 10 * 60000,     // how often an active session's last activity is written to cfg.session
   PRODUCT_NAME: 'DigiTrans Purchase & Stores',   // the browser tab's name until the company has one
   REDO_LIMIT: 45000               // a save's redo log is kept whole in cfg.tx_log when it is at most this many characters (a Sheets cell holds 50,000)
@@ -47,6 +47,7 @@ function healthCheck() {
       out.companies.push({ name: co.trade_name || co.legal_name || co.id, settings: st, ledgers: led, series: ser });
     });
     out.smallLetters = typeof dtCapsScan_ === 'function' ? dtCapsScan_() : null;   // Drop 19.80: text that should start with a capital and does not
+    out.jobsLate = typeof dtJobsLate_ === 'function' ? dtJobsLate_() : [];   // 31 Dec 2026
     out.jobs = Store.all('cfg.job_state').map(function (j) { return { job: j.job, at: j.last_run_at ? Utilities.formatDate(new Date(j.last_run_at), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm') : '', result: String(j.last_result || '').slice(0, 160) }; }).sort(function (a, b) { return a.job < b.job ? -1 : 1; });
   });
   try { console.log(JSON.stringify(out, null, 1)); } catch (e) {}   // run from the editor: the result is in the execution log
