@@ -112,7 +112,7 @@ var HIST_ACT_ = { approve: 'approved', reject: 'rejected', recommend: 'recommend
   receive: 'received', 'export': 'exported', view_sensitive: 'viewed', status: 'status' };
 var HIST_DECISION_ = { approve: 'approved', reject: 'rejected', 'return': 'returned', recommend: 'recommended' };
 /** Changes left out of a line: kept by the system, not by a person. */
-var HIST_SKIP_ = /(_hash|_at|search_text|^tx_ref)$/;
+var HIST_SKIP_ = /(_hash|_changed_by|_at|search_text|^tx_ref)$/;
 
 function apiHistoryGet_(p, user) {
   var table = String(p.table || ''), spec = HISTORY_TABLES_[table];

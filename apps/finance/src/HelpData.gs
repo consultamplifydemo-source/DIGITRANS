@@ -12,7 +12,7 @@
  *
  * The content is in plain English. It describes behaviour that settings can change ("if your company uses ...").
  */
-var HELP_VERSION = '2026-12-12';
+var HELP_VERSION = '2026-12-30';
 
 var HELP_GROUPS = [
   { g: 'start', t: 'Getting started', icon: 'school' },
@@ -782,10 +782,10 @@ var HELP_TOPICS = [
     ],
     ifs: [
       ['A document is missing', 'The party cannot be verified until it is added, or a waiver is approved by top management.'],
-      ['I added this party', 'Someone else must verify a party you added.'],
+      ['I added or changed this party', 'Someone else must verify it. That covers a party you added, and one whose name, legal form, GST number, PAN, address, bank account or documents you changed since it was last verified; changing only a phone or e-mail does not count. The other people who verify are told. If you changed it, you can still tap Send back.'],
       ['Something does not match', 'Tap Send back and say what needs correcting. The person who added the party is told; once they correct it and save, or upload the right document, it comes back to you.'],
       ['"Retrieve" is missing', 'Opening a party\'s file needs the right to see party documents. Ask whoever looks after users (your Super admin).', ['verifyParties:action.retrieve']],
-      ['Tax checked', 'Under Item tax rates and GST rates, Tax checked marks an item\'s or a code\'s GST as checked by Accounts; until then it cannot be billed.'],
+      ['Tax checked', 'Under Item tax rates and GST rates, Tax checked marks an item\'s or a code\'s GST as checked by Accounts; until then it cannot be billed. Whoever added the item, or changed its HSN/SAC code or GST rate, cannot check it: someone else does.'],
       ['Checking the GST number on the portal', 'Beside Checked on the GST portal, Look it up on the GST portal (GSTIN copied) opens the portal\'s search with the GST number copied: paste it, type the captcha, and tick only when the registration shows Active. The portal asks for a captcha, so DigiTrans cannot look it up by itself.']
     ],
     rel: ['party'] },

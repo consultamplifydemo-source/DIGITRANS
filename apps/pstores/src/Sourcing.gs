@@ -370,6 +370,7 @@ function apiVendorDocument_(p, user) {
   var errs = [], dx = p.remove ? {} : dtDocExpiryIn_({ label: p.label, expires: !!p.valid_to, expires_on: p.valid_to }, errs, p.doc_kind, true);
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   Tx.run('vendor_document', user, function (tx) {
+    dtDetailsChanged_(tx, user, v.party_id);
     if (p.remove && d) { tx.update('mdm.party_document', d.id, { status: 'replaced' }); tx.log('mdm.party', v.party_id, 'update', 'Document removed: ' + dtDocName_(d)); return; }
     var row = Object.assign({ doc_kind: p.doc_kind, doc_no: String(p.doc_no || '').trim().toUpperCase() }, dx);
     if (d) { tx.update('mdm.party_document', d.id, row); return; }

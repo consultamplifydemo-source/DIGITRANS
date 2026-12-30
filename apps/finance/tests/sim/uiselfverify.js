@@ -1,0 +1,32 @@
+// 30 Dec 2026: Verify and the forms show someone who changed the checked details why the button is not theirs, and keep it for another person.
+const { signInAs, addUser, party, editParty } = require('./lib.js'), uikit = require('./uikit.js');
+const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 500)); return r.data; };
+(async () => {
+  const dt = signInAs('digitrans.admin', '246810', '730519');
+  const own = addUser(dt, 'Meera Super', 'meera@demo.in', ['CLIENT_SUPER']);
+  const person = (name, login, roles, pin) => { const u = ok(api('users.save', { name, login, roles }, dt), 'u'); return signInAs(login, u.tempPin, pin); };
+  const acc = person('Bindu Accounts', 'binduui@demo.in', ['ACC_MGR'], '482915'), acc2 = person('Tom Accounts', 'tomui@demo.in', ['ACCOUNTANT'], '593716');
+  const id = ok(api('parties.save', party({ name: 'Alpha Traders', phone: '9847077001', party_type: 'company' }), own), 'p').party.id;
+  ok(editParty(acc, id, b => { b.name = 'Alpha House'; }), 'edit');
+  const gst = Store.find('mdm.tax_code', t => t.kind === 'gst' && Number(t.gst_rate) === 5 && !t.valid_to)[0].id, g18 = Store.find('mdm.tax_code', t => t.kind === 'gst' && Number(t.gst_rate) === 18 && !t.valid_to)[0].id;
+  const item = ok(api('items.save', { name: 'Cotton waste', hsn_sac: '5202', tax_code_id: g18, base_uom: 'KGS', rate: 40, category_id: (Store.all('mdm.item_category')[0] || {}).id }, own), 'i').item.id;
+  ok(api('items.save', Object.assign(ok(api('items.get', { id: item }, acc), 'ig').item, { tax_code_id: gst }), acc), 'tax');
+  ok(api('user.language', { lang: 'ml' }, acc), 'ml');
+  const k = await uikit('selfverify'), p = k.p, has = s => p.locator(s).count();
+  const V = "button[onclick^=\"pvVerify\"],button[onclick*=\"parties.verify\"]", TX = "button[onclick*=\"items.verifyTax\"]";
+  await k.signIn('binduui@demo.in', '482915'); await k.go('verifyParties');
+  let t = await k.text();
+  k.expect('Verify (Malayalam) says why, with no Verify nor Tax checked button', t.includes('നിങ്ങൾ ഈ പാർട്ടിയിൽ മാറ്റം വരുത്തി') && t.includes('അതിന്റെ നികുതി മാറ്റി') && !(await has(V)) && !(await has(TX)), t.slice(0, 500));
+  k.expect('fits a phone', await k.fits()); await k.shot('1-changed');
+  await p.evaluate(x => openParty(x), id); await k.wait(1200); await k.settle();
+  k.expect('the party form says why and has no button', (await k.text()).includes('നിങ്ങൾ ഈ പാർട്ടിയിൽ മാറ്റം വരുത്തി') && !(await has('button[onclick="verifyParty()"]')));
+  await p.evaluate(x => openItem(x), item); await k.wait(1200); await k.settle();
+  k.expect('the item form says why and has no button', (await k.text()).includes('അതിന്റെ നികുതി മാറ്റി') && !(await has('button[onclick="verifyTax()"]')));
+  await k.signIn('tomui@demo.in', '593716'); await k.go('verifyParties');
+  k.expect('another accountant has both buttons', await has(V) === 1 && await has(TX) === 1, [await has(V), await has(TX)]);
+  await p.evaluate(x => openParty(x), id); await k.wait(1000); await k.settle();
+  k.expect('...and the form\'s button', await has('button[onclick="verifyParty()"]') === 1);
+  const v = await p.evaluate(x => new Promise(done => { call('parties.docAdd', { partyId: x, documents: [{ kind: 'other', label: 'Licence', dataUrl: 'data:application/pdf;base64,' + btoa('licence'), fileName: 'a.pdf' }] }, d => { const was = S.pf.version; pdVersion(d); done([was, S.pf.version, d.partyVersion.now]); }); }), id);
+  k.expect('after a document is added the open form has the party\'s new version', v[1] === v[2] && v[2] > v[0], v);
+  await k.done();
+})();

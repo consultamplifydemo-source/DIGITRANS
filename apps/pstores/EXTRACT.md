@@ -1,8 +1,8 @@
-# Purchase & Stores app (pstores): extract from dd-3.10
+# Purchase & Stores app (pstores): extract from dd-3.12
 
-For review. Source: the DigiTrans dictionary dd-3.10 (372 tables). Every table and column name is exactly as in dd-3.10. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.12 (372 tables). Every table and column name is exactly as in dd-3.12. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 152 tables and 3197 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 220.
+**In the extract:** 152 tables and 3199 columns. **Columns dropped from kept tables:** 54. **Tables left out:** 220.
 
 Modules: CORE, C1, C2, C4, C5, C12, X1, X9, JOB, SER, EXP, WMS, QC.
 
@@ -14,7 +14,7 @@ Modules: CORE, C1, C2, C4, C5, C12, X1, X9, JOB, SER, EXP, WMS, QC.
 5. **Named by the kept code:** tables the files that obviously stay (Purchase, Sourcing, Receiving, Payables, Stores, Batches and the rest) read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.10 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.12 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -96,7 +96,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
 | cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 23 |
-| mdm.party | Party | CORE | 30 |
+| mdm.party | Party | CORE | 31 |
 | mdm.party_address | Party address | CORE | 22 |
 | mdm.party_contact | Party contact | CORE | 14 |
 | mdm.party_contact_point | Phone or email | CORE | 18 |
@@ -108,7 +108,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.party_verification | Party verification record | CORE | 13 |
 | mdm.vendor_document | Vendor document (not used since Drop 17.2: folded into party documents) | C4 | 17 |
 | mdm.payment_term | Payment term | CORE | 14 |
-| mdm.item | Item | CORE | 77 |
+| mdm.item | Item | CORE | 78 |
 | mdm.item_category | Item category | CORE | 18 |
 | mdm.attribute_def | Category attribute | CORE | 18 |
 | mdm.item_attribute | Item attribute | CORE | 12 |

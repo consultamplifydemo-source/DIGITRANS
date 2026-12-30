@@ -1,8 +1,8 @@
-# Finance app (finance): extract from dd-3.08
+# Finance app (finance): extract from dd-3.12
 
-For review. Source: the DigiTrans dictionary dd-3.08 (364 tables). Every table and column name is exactly as in dd-3.08. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.12 (372 tables). Every table and column name is exactly as in dd-3.12. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 137 tables and 2677 columns. **Columns dropped from kept tables:** 111. **Tables left out:** 227.
+**In the extract:** 137 tables and 2679 columns. **Columns dropped from kept tables:** 111. **Tables left out:** 235.
 
 Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 
@@ -17,7 +17,7 @@ Modules: CORE, C1, C2, C5, C6, C10, C12, X2, X7, X10, LIC, MKP, LOAN, FUND.
 8. **The one departure from the strict subset, `grant` (role rights added):** in dd-3.04 only sales and purchase roles give a party its customer or vendor role, and only sales roles add an insurance policy on a loan given; this app has neither department, so its Accounts staff could not add a customer or a vendor. `grant` gives `mdm.customer.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, AR_EXEC, `mdm.vendor.create/edit` to ACC_MGR, ACCOUNTANT, FIN_CONTROLLER, TREASURY_EXEC and `ops.policy.create` to ACC_MGR, LOAN_OFFICER. No right, role or name is new; only those role cells say Y, and setupAll's role sync keeps them.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.08 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.12 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
 | cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 23 |
-| mdm.party | Party | CORE | 30 |
+| mdm.party | Party | CORE | 31 |
 | mdm.party_address | Party address | CORE | 22 |
 | mdm.party_contact | Party contact | CORE | 14 |
 | mdm.party_contact_point | Phone or email | CORE | 18 |
@@ -168,7 +168,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.party_bank_account | Party bank account | CORE | 19 |
 | mdm.party_verification | Party verification record | CORE | 13 |
 | mdm.payment_term | Payment term | CORE | 14 |
-| mdm.item | Item | CORE | 43 |
+| mdm.item | Item | CORE | 44 |
 | mdm.item_category | Item category | CORE | 16 |
 | mdm.uom | Unit of measure | CORE | 12 |
 | mdm.item_uom_conversion | Unit conversion | CORE | 12 |
@@ -276,7 +276,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | ops.donation | Donation | FUND | 22 |
 
 ## Added: app captions, key group `app.`
-The one exception to "nothing new is added": app captions, key group `app.` (56 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
+The one exception to "nothing new is added": app captions, key group `app.` (32 rows in `source/captions.json`, English, Hindi and Malayalam), which `subset.py` adds to `ui_text`. It refuses any other key and any key the full dictionary already has.
 
 | Key | English |
 | --- | --- |
@@ -312,32 +312,8 @@ The one exception to "nothing new is added": app captions, key group `app.` (56 
 | app.income | Income |
 | app.expense | Expenses |
 | app.capital | Fixed assets |
-| app.auto | auto |
-| app.cin | CIN / LLPIN |
-| app.cin_reg | CIN / LLPIN / firm registration |
-| app.contrast_dark | Dark text on the main colour, contrast |
-| app.contrast_hard | hard to read; pick a darker or lighter colour |
-| app.contrast_white | White text on the main colour, contrast |
-| app.district | District |
-| app.features | features |
-| app.give_own | You can only give what you can do yourself |
-| app.idle_minutes | Sign out after (minutes idle) |
-| app.mod_platform | Platform |
-| app.mod_profile | Industry modules |
-| app.mod_readonly | These stay read-only until the module is switched back on: |
-| app.mod_system | Systems |
-| app.name_on_bills | Name on bills |
-| app.needs | Needs |
-| app.no_logo_colours | No strong colours found in the logo |
-| app.pin_change | They must change it at first sign-in. |
-| app.pin_for | One-time PIN for |
-| app.pin_private | Give it to them privately. |
-| app.png_jpg | Use a PNG or JPG picture |
-| app.reset_pin | New one-time PIN |
-| app.reset_pin_q | Give this user a new one-time PIN? |
-| app.soon | This screen arrives in the next code drop. |
 
-## Tables left out (227)
+## Tables left out (235)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).
 
 - **fin:** expense_claim, expense_claim_line, ic_note, ic_settlement, provision_run, stock_nrv, stock_nrv_line
@@ -345,5 +321,6 @@ These stay in the full DigiTrans system. Reading one gives no rows; writing one 
 - **mdm:** attribute_def, decision_right, designation_kra, employee, exchange_rate, holiday_calendar, item_attribute, item_check_param, item_checklist, leave_type, location, message_template, onboarding_item, position, salary_component, scheme, shift, statutory_rate, vendor_document, vendor_item, work_rule, work_site
 - **ops:** appointment, appt_service, batch_record, beat, beat_visit, bom, bom_line, bookable_unit, booking, class_attendance, client_site, client_stock_item, collection_point, collection_round, course, course_batch, crop_cycle, cycle_entry, deployment, deployment_bill, dining_table, enrolment, event, event_bill, event_cost, formula, formula_line, franchise, franchise_report, kitchen_order, kitchen_order_line, lease, lease_bill, listing, maintenance, member, member_plan, milestone, online_order, patient, patient_visit, plot, points_ledger, project_deal, project_rate, property, provider, recipe, recipe_line, rental, rental_bill, rental_item, rental_line, service_job, service_part, ticket, ticket_note, timesheet, trip, trip_expense, vehicle, warehouse_bill, warehouse_move, weighing, wo_line, wo_output, work_order
 - **purchase:** batch_recall, batch_recall_line, bill_dispute, bill_line, bill_of_entry, debit_note, debit_note_line, dispatch_notice, dispute_note, environment_reading, freight_payment, gate_entry, goods_receipt, grn_check, grn_line, ic_bill, inventory_adjustment, inventory_adjustment_line, job_work_challan, job_work_line, lab_result, lab_sample, landed_cost, landed_cost_allocation, physical_count, physical_count_line, pick_list, pick_list_line, po_amendment, po_followup, po_line, po_promise, purchase_order, purchase_request, purchase_request_line, quality_claim, quick_purchase, quick_purchase_line, rate_contract_line, return_note, return_note_line, rfq, stock_adjustment, stock_balance, stock_count, stock_count_line, stock_ledger, stock_lot, stock_transfer, stock_transfer_line, storage_exception, supplier_bill, supplier_quote, supplier_quote_line, transfer_invoice, vendor_contract, vendor_invoice, vendor_review, vendor_score
+- **rnd:** parameter, project, spec_line, stability_point, stability_study, test_result, trial, trial_line
 - **sales:** commission_line, commission_plan, commission_run, contract, contract_bill, contract_line, crm_activity, delivery, delivery_line, lead, package, package_line, pos_bill, pos_session, quotation, quotation_line, return_disposition, sales_order, sales_target, so_line
 - **wf:** announcement, announcement_read, conversation, conversation_member, message, project, record_doc, record_version, task, task_note

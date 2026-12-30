@@ -1,5 +1,5 @@
 {
- "source": "dd-3.08",
+ "source": "dd-3.12",
  "app": "finance",
  "tables": [
   {
@@ -577,6 +577,7 @@
     "verification",
     "returned_reason",
     "verified_by",
+    "details_changed_by",
     "verified_on",
     "is_customer",
     "is_vendor",
@@ -981,6 +982,7 @@
     "tax_follows_hsn",
     "tax_status",
     "tax_verified_by",
+    "tax_changed_by",
     "tax_verified_on",
     "valuation_method",
     "inventory_ledger_id",

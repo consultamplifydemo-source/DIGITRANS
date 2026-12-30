@@ -30,7 +30,7 @@ check('the finance-1.1 system has no dashboard tables, rights or captions', !she
 
 // ---- setupAll upgrades it
 let log = setupAll(); reset();
-check('setupAll ran to the end', G.props.DD_VERSION === 'finance-1.2' && Array.isArray(log), log && log.slice(-5));
+check('setupAll ran to the end', G.props.DD_VERSION === 'finance-1.3' && Array.isArray(log), log && log.slice(-5));
 const tab = (n, t) => { const s = sheet(n, t); return s ? s.data[0] : null; };
 const want = t => require('./dictionary.json').dd_column.slice(1).filter(c => c[0] + '.' + c[1] === t);
 check('the two new tables have their tabs with the dictionary\'s headers', ['cfg.dashboard_widget', 'mdm.user_widget'].every(t => {

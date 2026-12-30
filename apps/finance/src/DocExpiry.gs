@@ -114,12 +114,14 @@ function apiDocExpirySet_(p, user) {
   var d = Store.get('mdm.party_document', p.id); if (!d || d.status !== 'active') throw new DtError('not_found', 'Not found');
   var errs = [], ch = dtDocExpiryIn_(p, errs, d.doc_kind, true);
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
+  var pt = Store.get('mdm.party', d.party_id), dated = !dtSameDetail_(dtBool_(d.expires), !!ch.expires) || (d.expires_on ? dtYmd_(d.expires_on) : '') !== (ch.expires_on ? dtYmd_(ch.expires_on) : '');
   Tx.run('party_document_expiry', user, function (tx) {
+    if (dated) dtDetailsChanged_(tx, user, pt.id);
     if (ch.expires_on && (!d.expires_on || dtYmd_(d.expires_on) !== dtYmd_(ch.expires_on))) { ch.expiry_warned_on = ''; ch.expiry_told_on = ''; }
     tx.update('mdm.party_document', d.id, ch);
     tx.log('mdm.party', d.party_id, 'update', dtDocName_(Object.assign({}, d, ch)) + (ch.expires ? ': valid until ' + dtYmd_(ch.expires_on) : ': does not expire'));
   });
-  return apiPartyDocs_({ partyId: d.party_id }, user);
+  return dtPartyDocsAfter_(pt, user);
 }
 /** Label and expiry sent from a screen → the columns. past = a day already gone is allowed (marking an old file). */
 function dtDocExpiryIn_(d, errs, kind, past) {

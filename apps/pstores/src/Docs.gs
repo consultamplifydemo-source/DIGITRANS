@@ -167,10 +167,13 @@ function apiPartyDocAdd_(p, user) {
   if (docs.length && !errs.length && typeof dtDocsGuard_ === 'function') dtDocsGuard_(user, pt.id, docs, dtPartyIds_(pt), errs);   // Drop 17.5
   if (errs.length) throw new DtError('invalid', 'invalid', errs);
   var filed = dtDocsToDrive_(docs, pt.name), ids = [];
-  try { Tx.run('party_documents', user, function (tx) { ids = dtDocsRecord_(tx, user, pt.id, filed); if (typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, pt); }); } catch (e) { dtDocsTrash_(filed); throw e; }
+  try { Tx.run('party_documents', user, function (tx) { ids = dtDocsRecord_(tx, user, pt.id, filed); dtDetailsChanged_(tx, user, pt.id); if (typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, pt); }); } catch (e) { dtDocsTrash_(filed); throw e; }
   if (ids.length && typeof dtDocReadNow_ === 'function') dtDocReadNow_(user, ids, 8000);
-  return apiPartyDocs_({ partyId: pt.id }, user);
+  return dtPartyDocsAfter_(pt, user);
 }
+
+/** The documents after one was added or dated, with the party's version before and now: the form that is open can still be saved. */
+function dtPartyDocsAfter_(pt, user) { return Object.assign(apiPartyDocs_({ partyId: pt.id }, user), { partyVersion: { was: Number(pt.version), now: Number(Store.get('mdm.party', pt.id).version) } }); }
 
 /** Fetch one document to show it (only for those allowed); the opening is written to the edit log. */
 function apiPartyDocGet_(p, user) {
@@ -190,7 +193,7 @@ function apiPartiesUnverified_(p, user) {
     parties: Store.find('mdm.party', function (x) { return x.company_id === user.companyId && x.verification !== 'verified' && x.status === 'active' && !x.merged_into_party_id; })
       .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); }).map(function (x) {
         return { id: x.id, version: x.version, name: x.name, gstin: x.gstin || '', pan: x.pan_last4 ? '******' + x.pan_last4 : '', customer: dtBool_(x.is_customer), vendor: dtBool_(x.is_vendor),
-          by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [],
+          by: names[x.created_by] || '', at: x.created_at, mine: x.created_by === user.id, changed: dtChangedByMe_(x, 'details_changed_by', user), documents: dtDocsOut_(x.id, user), waivers: dtWaiversOut_(x.id), missing: on ? dtDocsMissing_(x) : [],
           // Drop 17.3: the checklist, the bank accounts in full, sent back
           legal: dtPartyLegal_(x), partyType: x.party_type, returned: x.verification === 'returned', returnedReason: x.returned_reason || '',
           items: typeof dtVerifyItems_ === 'function' ? dtVerifyItems_(x) : null, banks: typeof dtBanksOut_ === 'function' ? dtBanksOut_(x.id, user) : [], history: typeof dtVerifyHistory_ === 'function' ? dtVerifyHistory_(x.id) : [] };

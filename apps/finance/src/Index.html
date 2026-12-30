@@ -1749,8 +1749,8 @@ PAGES.partyForm = function () {
   var html = bar(isNew ? I('new').caption + ' · ' + I('party').caption : x.name, 'groups', true) + '<main>';
   if (!isNew && x.verification === 'returned') html += '<div class="banner bad">' + ms('assignment_return', 'font-size:28px') + '<span class="grow" style="flex:1 1 220px;min-width:0"><b>' + esc(T('pv.returned', 'Sent back for correction')) + '</b><br>' + esc(x.returnedReason || '') + '<br><span class="muted">' + esc(T('pv.returned_hint', 'Correct it and save the party: it goes back to Accounts.')) + '</span></span></div>';
   else if (!isNew) html += '<div class="banner ' + (x.verification === 'verified' ? 'good' : '') + '">' + ms(x.verification === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
-    '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b>' + (x.history && x.history[0] && x.verification === 'verified' ? '<br><span class="muted">' + esc(x.history[0].by) + ' · ' + fdate(x.history[0].at) + '</span>' : '') + '</span>' +
-    (x.verification !== 'verified' && can.verify && !x.createdByMe ? '<button class="btn" style="min-height:44px"' + (x.docsMissing && x.docsMissing.length ? ' disabled title="' + esc(T('msg.docs_missing', 'Missing') + ': ' + x.docsMissing.map(function (k) { return opt(k); }).join(', ')) + '"' : '') + ' onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';
+    '<span class="grow"><b>' + (x.verification === 'verified' ? 'Verified by Accounts' : 'Waiting for Accounts to verify') + '</b>' + (x.history && x.history[0] && x.verification === 'verified' ? '<br><span class="muted">' + esc(x.history[0].by) + ' · ' + fdate(x.history[0].at) + '</span>' : '') + (x.verification !== 'verified' && can.verify && x.changedByMe ? '<br><span class="muted">' + esc(T('msg.not_own_change', 'You changed this party: someone else verifies it')) + '</span>' : '') + '</span>' +
+    (x.verification !== 'verified' && can.verify && !x.createdByMe && !x.changedByMe ? '<button class="btn" style="min-height:44px"' + (x.docsMissing && x.docsMissing.length ? ' disabled title="' + esc(T('msg.docs_missing', 'Missing') + ': ' + x.docsMissing.map(function (k) { return opt(k); }).join(', ')) + '"' : '') + ' onclick="verifyParty()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>';
   // roles
   html += '<div class="card"><b>' + esc(T('field.roles', 'This party is')) + '</b><div class="rolegrid" data-f="roles">' +
     (can.customerModule ? roleBtn('isCustomer', 'storefront', I('customer').caption, can.customer, !!x.customer.id) : '') +
@@ -1903,8 +1903,8 @@ PAGES.itemForm = function () {
     (i.archived ? archBanner('mdm.item', i.id, d.canEdit) : '') +
     (!isNew && i.taxError && i.tax_status === 'verified' ? '<div class="banner bad">' + ms('error', 'font-size:28px') + '<span class="grow">' + esc(i.taxError) + '</span></div>' : '') +
     (!isNew && !i.archived ? '<div class="banner ' + (i.tax_status === 'verified' ? 'good' : '') + '">' + ms(i.tax_status === 'verified' ? 'verified' : 'hourglass_top', 'font-size:28px') +
-      '<span class="grow"><b>' + (i.tax_status === 'verified' ? T('app.tax_checked', 'Tax checked by Accounts') : T('app.tax_waiting', 'Tax waiting for Accounts to check')) + '</b><br><span class="muted">' + (i.tax_status === 'verified' ? '' : T('app.tax_until', 'Can\'t be billed or used on a voucher until checked')) + '</span></span>' +
-      (i.tax_status !== 'verified' && d.canTax && !i.createdByMe ? '<button class="btn" style="min-height:44px" onclick="verifyTax()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>' : '') +
+      '<span class="grow"><b>' + (i.tax_status === 'verified' ? T('app.tax_checked', 'Tax checked by Accounts') : T('app.tax_waiting', 'Tax waiting for Accounts to check')) + '</b><br><span class="muted">' + (i.tax_status === 'verified' ? '' : T('app.tax_until', 'Can\'t be billed or used on a voucher until checked')) + (i.tax_status !== 'verified' && d.canTax && (i.createdByMe || i.taxChangedByMe) ? '<br>' + esc(T('msg.not_own_tax', 'You added this item or changed its tax: someone else checks it')) : '') + '</span></span>' +
+      (i.tax_status !== 'verified' && d.canTax && !i.createdByMe && !i.taxChangedByMe ? '<button class="btn" style="min-height:44px" onclick="verifyTax()">' + ms('verified') + esc(I('approve').caption) + '</button>' : '') + '</div>' : '') +
     '<div class="card"><div class="rolegrid" role="group" aria-label="' + esc(T('field.kind', 'Kind')) + '">' +
     '<button type="button" class="' + (i.kind !== 'service' ? 'on' : '') + '" onclick="setKind(\'goods\')"' + ro + '>' + ms('inventory_2', 'font-size:20px') + ' ' + esc(opt('goods')) + '</button>' +
     '<button type="button" class="' + (i.kind === 'service' ? 'on' : '') + '" onclick="setKind(\'service\')"' + ro + '>' + ms('handyman', 'font-size:20px') + ' ' + esc(opt('service')) + '</button></div>' +
@@ -1926,7 +1926,7 @@ PAGES.itemForm = function () {
 };
 /** Drop 19.48: a new item filled from this one (category, units, HSN and GST, prices, stock and quality settings); name, code and barcodes are typed again. */
 function itCopy() {
-  var i = Object.assign({}, S.item.item, collectItem()), drop = ['id', 'version', 'code', 'barcode', 'other_barcodes', 'tax_status', 'tax_verified_by', 'tax_verified_on', 'taxError', 'createdByMe', 'onHand', 'canOpen', 'checklists', 'archived', 'is_stocked', 'last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'];
+  var i = Object.assign({}, S.item.item, collectItem()), drop = ['id', 'version', 'code', 'barcode', 'other_barcodes', 'tax_status', 'tax_verified_by', 'tax_verified_on', 'taxError', 'createdByMe', 'taxChangedByMe', 'tax_changed_by', 'onHand', 'canOpen', 'checklists', 'archived', 'is_stocked', 'last_purchase_rate', 'abc_class', 'abc_value', 'last_counted_on'];
   drop.forEach(function (k) { delete i[k]; }); i.conversions = (i.conversions || []).map(function (c) { return { uom: c.uom, factor: c.factor }; }); i.status = 'active'; i.name = '';
   S.item = Object.assign({}, S.item, { item: i }); render(); window.scrollTo(0, 0); var n = $('#t_name'); if (n) n.focus();
   toast(T('it.copied', 'A new item filled from the one you were on: give it a name and save it'), 'content_copy');
@@ -3454,11 +3454,13 @@ function drawPartyDocs() {
 }
 function pvReadAgain() { call('parties.readDocs', { partyId: S.pf.id }, function (d) { S.pdocs = d; drawPartyDocs(); toast(T('pv.read_done', 'Read again: see what each file shows'), 'document_scanner'); }); }
 function loadPartyDocs() { if (!S.pf || !S.pf.id) { drawPartyDocs(); return; } call('parties.docs', { partyId: S.pf.id }, function (d) { S.pdocs = d; drawPartyDocs(); }, function () { var el = $('#pdocs'); if (el) el.remove(); }); }
+/** A document added or dated may move the party to a new version: the open form follows it, unless someone else saved the party meanwhile. */
+function pdVersion(d) { if (d.partyVersion && S.pf && Number(S.pf.version) === d.partyVersion.was) S.pf.version = d.partyVersion.now; }
 function sendAddDocs() {
   var docs = Object.keys(S.addDocs).map(function (k) { var x = S.addDocs[k]; if ($('#pd_kind')) Object.assign(x, { label: v('pd_label'), expires: !!($('#pd_exp') && $('#pd_exp').checked), expires_on: v('pd_expon') }); return x; });
   call('parties.docAdd', { partyId: (S.vp && S.vp.partyId) || S.pf.id, documents: docs }, function (d) {
     toast(T('msg.saved', 'Saved'), 'folder_open');
-    if (S.vp && S.vp.partyId) { S.vp = null; PAGES.verifyParties(); } else { S.pdocs = d; drawPartyDocs(); }
+    if (S.vp && S.vp.partyId) { S.vp = null; PAGES.verifyParties(); } else { S.pdocs = d; pdVersion(d); drawPartyDocs(); }
   });
 }
 /* A filed PDF, drawn by the page itself with pdf.js. Google shows this page in a sandboxed frame, where Chrome refuses its own PDF viewer
@@ -3527,7 +3529,7 @@ function drawVerifyParties() {
             (d.canRetrieve ? '<button class="mini" onclick="viewDoc(\'' + f.id + '\')">' + ms('visibility', 'font-size:18px') + esc(T('action.retrieve', 'Retrieve')) + '</button>' : '') + '</div>';
         }).join('') + '</div>' + waiverRows(x.waivers) +
         '<div class="row"><button class="btn ghost grow" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button>' +
-        (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
+        (x.mine || x.changed ? '<span class="muted grow">' + esc(x.changed ? T('msg.not_own_change', 'You changed this party: someone else verifies it') : T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
           '<button class="btn grow" onclick="call(\'parties.verify\',{id:\'' + x.id + '\',version:' + x.version + '},function(){toast(T(\'msg.approved\',\'Verified\'),\'verified\');PAGES.verifyParties();})">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
     }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')));
 }
@@ -3542,7 +3544,7 @@ function vfShell(partiesHtml) {
     html += vfHead('percent', 'vf.items', 'Item tax rates', d.items.length) + (d.items.length ? '<div class="card list">' + d.items.map(function (x) {
       return '<div class="item" style="flex-wrap:wrap"><span class="grow" style="min-width:160px;overflow-wrap:anywhere"><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.code) + '</span><br><span class="muted">HSN/SAC ' + esc(x.hsn || '—') + ' · ' + (x.gst === null ? '—' : x.gst + '% GST') + (x.ended ? ' · ' + esc(T('msg.rate_ended', 'Rate ended: set the new rate')) : '') + '<br>' + esc(x.by) + ' · ' + fdate(x.at) + '</span></span>' +
         '<button class="mini" onclick="openItem(\'' + x.id + '\')">' + ms('open_in_new', 'font-size:18px') + esc(T('action.open', 'Open')) + '</button>' +
-        (x.mine || x.ended ? '' : '<button class="mini on" onclick="vfDo(\'items.verifyTax\',{id:\'' + x.id + '\',version:' + x.version + '})">' + ms('verified', 'font-size:18px') + esc(T('vf.check_tax', 'Tax checked')) + '</button>') + '</div>';
+        (x.mine || x.changed ? '<span class="muted" style="flex:1 1 100%">' + esc(T('msg.not_own_tax', 'You added this item or changed its tax: someone else checks it')) + '</span>' : x.ended ? '' : '<button class="mini on" onclick="vfDo(\'items.verifyTax\',{id:\'' + x.id + '\',version:' + x.version + '})">' + ms('verified', 'font-size:18px') + esc(T('vf.check_tax', 'Tax checked')) + '</button>') + '</div>';
     }).join('') + '</div>' : '<span class="muted">' + esc(T('msg.nothing_waiting', 'Nothing waiting')) + '</span>');
   }
   if (d.hsn && d.hsn.length) {
@@ -3734,7 +3736,8 @@ function drawVerifyChecklist() {
       '<div class="row wrap"><button class="btn ghost grow" onclick="openParty(\'' + x.id + '\')">' + ms('open_in_new') + esc(T('action.open', 'Open')) + '</button>' +
       (x.mine ? '<span class="muted grow">' + esc(T('msg.not_own', 'Someone else verifies a party you added')) + '</span>' :
         '<button class="btn ghost grow" onclick="pvBack(' + pi + ')">' + ms('assignment_return') + esc(T('pv.send_back', 'Send back')) + '</button>' +
-        '<button class="btn grow" onclick="pvVerify(' + pi + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>') + '</div></div>';
+        (x.changed ? '<span class="muted grow" style="flex:1 1 100%">' + esc(T('msg.not_own_change', 'You changed this party: someone else verifies it')) + '</span>' :
+        '<button class="btn grow" onclick="pvVerify(' + pi + ')">' + ms('verified') + esc(T('action.verify', 'Verify')) + '</button>')) + '</div></div>';
   }).join('') : emptyCard('task_alt', 'msg.none', 'Nothing waiting')));
 }
 function pvChecks(pi) {
@@ -6426,7 +6429,7 @@ function dxEdit(id) {
     '<button class="btn" onclick="dxSaveEdit(\'' + id + '\')">' + ms('save') + esc(I('save').caption) + '</button>');
 }
 function dxSaveEdit(id) {
-  call('parties.docExpiry', { id: id, label: v('dxe_label'), expires: $('#dxe_exp').checked, expires_on: v('dxe_expon') }, function (d) { closeModal(); S.pdocs = d; drawPartyDocs(); toast(T('msg.saved', 'Saved')); });
+  call('parties.docExpiry', { id: id, label: v('dxe_label'), expires: $('#dxe_exp').checked, expires_on: v('dxe_expon') }, function (d) { closeModal(); S.pdocs = d; pdVersion(d); drawPartyDocs(); toast(T('msg.saved', 'Saved')); });
 }
 /* A save stopped because the party's documents have expired: what expired, upload, or ask to carry on. */
 function dxPop(x, msg) {

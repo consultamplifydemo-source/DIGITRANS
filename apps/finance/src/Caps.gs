@@ -69,7 +69,7 @@ var CAPS_KEEP_ = {
     'token_hash', 'account_hash', 'pan_hash', 'file_hash', 'document_hash',
     'prev_hash', 'row_hash', ],
   // lists of ids, numbers and times kept as text
-  numbers: ['allowed_category_ids',
+  numbers: ['details_changed_by', 'tax_changed_by', 'allowed_category_ids',
     ]
 };
 /** A column of one table decided against its name's list: true = capitalised, false = kept as typed. */

@@ -1,8 +1,8 @@
-# Sales app (sales): extract from dd-3.09
+# Sales app (sales): extract from dd-3.12
 
-For review. Source: the DigiTrans dictionary dd-3.09 (364 tables). Every table and column name is exactly as in dd-3.09. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
+For review. Source: the DigiTrans dictionary dd-3.12 (372 tables). Every table and column name is exactly as in dd-3.12. Nothing is renamed and nothing new is added. Written by `tools/apps/draw_extract.py` from `source/tables.txt` and `source/app.json`.
 
-**In the extract:** 129 tables and 2551 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 235.
+**In the extract:** 129 tables and 2553 columns. **Columns dropped from kept tables:** 92. **Tables left out:** 243.
 
 Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB, LOY, FRN, PRP.
 
@@ -16,7 +16,7 @@ Modules: CORE, C1, C2, C3, C5, C9, C12, X1, X4, X6, X10, POS, ECM, DMS, COM, SUB
 7. **Named by the kept code:** tables the files that stay read or write. Task 3 settles which code files stay and may add tables to `source/tables.txt`; run the script again.
 
 ## How columns were dropped from kept tables
-A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.09 and become optional by being absent.
+A column is dropped when it points to a table that is not in the app, or when it belongs to a module the app does not have. Columns marked * are required in dd-3.12 and become optional by being absent.
 
 | Table | Column dropped | Why |
 | --- | --- | --- |
@@ -136,7 +136,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.user_widget | Dashboard widget arranged for a person | C12 | 16 |
 | cfg.dashboard_widget | Dashboard widget defaults | C12 | 16 |
 | mdm.designation | Designation | CORE | 23 |
-| mdm.party | Party | CORE | 30 |
+| mdm.party | Party | CORE | 31 |
 | mdm.party_address | Party address | CORE | 22 |
 | mdm.party_contact | Party contact | CORE | 14 |
 | mdm.party_contact_point | Phone or email | CORE | 18 |
@@ -148,7 +148,7 @@ A column is dropped when it points to a table that is not in the app, or when it
 | mdm.party_bank_account | Party bank account | CORE | 19 |
 | mdm.party_verification | Party verification record | CORE | 13 |
 | mdm.payment_term | Payment term | CORE | 14 |
-| mdm.item | Item | CORE | 67 |
+| mdm.item | Item | CORE | 68 |
 | mdm.item_category | Item category | CORE | 17 |
 | mdm.attribute_def | Category attribute | CORE | 18 |
 | mdm.item_attribute | Item attribute | CORE | 12 |
@@ -274,7 +274,7 @@ The one exception to "nothing new is added": app captions, key group `app.` (21 
 | app.lead_by_source | By how they came |
 | app.gstr1_9b | 9B Credit notes |
 
-## Tables left out (235)
+## Tables left out (243)
 These stay in the full DigiTrans system. Reading one gives no rows; writing one fails (`left_out`).
 
 - **fin:** asset_check, asset_check_line, asset_source, asset_txn, audit_engagement, audit_note, audit_query, audit_reply, balance_confirmation, bank_line, bank_match, bank_recon, bank_statement, borrowing, borrowing_due, borrowing_txn, budget, budget_exception, budget_line, budget_transfer, consol_adjustment, consol_entity, depreciation_line, depreciation_run, expense_claim, expense_claim_line, gst2b_line, gst_amendment, gst_challan, gst_return, ic_note, ic_settlement, investment, investment_txn, it_block_year, itc_reversal, pdc, prior_balance, provision_run, recurring_voucher, stock_nrv, stock_nrv_line, tds_certificate, tds_challan, tds_deposit, tds_return, vendor_refund
@@ -282,5 +282,6 @@ These stay in the full DigiTrans system. Reading one gives no rows; writing one 
 - **mdm:** asset, asset_class, decision_right, designation_kra, employee, exchange_rate, holiday_calendar, it_block, leave_type, licence, licence_event, message_template, onboarding_item, position, salary_component, shift, statutory_rate, vendor_document, vendor_item, work_rule, work_site
 - **ops:** appointment, appt_service, batch_record, bom, bom_line, bookable_unit, booking, class_attendance, client_site, client_stock_item, collection_note, collection_point, collection_round, course, course_batch, crop_cycle, cycle_entry, deployment, deployment_bill, dining_table, donation, enrolment, event, event_bill, event_cost, formula, formula_line, fund, kitchen_order, kitchen_order_line, milestone, mkp_settlement, patient, patient_visit, plot, policy, project_deal, project_rate, provider, recipe, recipe_line, rental, rental_bill, rental_item, rental_line, service_job, service_part, ticket, ticket_note, timesheet, trip, trip_expense, vehicle, warehouse_bill, warehouse_move, weighing, wo_line, wo_output, work_order
 - **purchase:** batch_recall, batch_recall_line, bill_dispute, bill_line, bill_of_entry, debit_note, debit_note_line, dispatch_notice, dispute_note, environment_reading, freight_payment, gate_entry, goods_receipt, grn_check, grn_line, ic_bill, job_work_challan, job_work_line, lab_result, lab_sample, landed_cost, landed_cost_allocation, physical_count, physical_count_line, pick_list, pick_list_line, po_amendment, po_followup, po_line, po_promise, purchase_order, purchase_request, purchase_request_line, quality_claim, quick_purchase, quick_purchase_line, rate_contract_line, return_note, return_note_line, rfq, stock_adjustment, stock_count, stock_count_line, stock_transfer, stock_transfer_line, storage_exception, supplier_bill, supplier_quote, supplier_quote_line, transfer_invoice, vendor_contract, vendor_invoice, vendor_review, vendor_score
+- **rnd:** parameter, project, spec_line, stability_point, stability_study, test_result, trial, trial_line
 - **rpt:** monthly_fact, saved_view
 - **wf:** announcement, announcement_read, conversation, conversation_member, message, project, record_doc, record_version, task, task_note
