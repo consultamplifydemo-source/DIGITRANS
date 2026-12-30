@@ -6530,6 +6530,8 @@ UI_TEXT = [
  ("msg.none_all", "None ticked: any category", "कुछ नहीं चुना: कोई भी श्रेणी", "ഒന്നും ടിക്ക് ചെയ്തില്ല: ഏത് വിഭാഗവും"),
  ("msg.not_found", "Not found", "नहीं मिला", "കണ്ടെത്തിയില്ല"),
  ("msg.not_own", "Someone else verifies a party you added", "आपकी जोड़ी पार्टी को कोई और सत्यापित करता है", "നിങ്ങൾ ചേർത്ത പാർട്ടിയെ മറ്റൊരാൾ പരിശോധിക്കും"),
+ ("msg.not_own_change", "You changed this party: someone else verifies it", "आपने इस पार्टी में बदलाव किया है: इसे कोई और सत्यापित करेगा", "നിങ്ങൾ ഈ പാർട്ടിയിൽ മാറ്റം വരുത്തി: മറ്റൊരാൾ പരിശോധിക്കും"),
+ ("msg.not_own_tax", "You added this item or changed its tax: someone else checks it", "आपने यह आइटम जोड़ा या इसका टैक्स बदला है: इसे कोई और जाँचेगा", "നിങ്ങൾ ഈ ഇനം ചേർത്തു അല്ലെങ്കിൽ അതിന്റെ നികുതി മാറ്റി: മറ്റൊരാൾ പരിശോധിക്കും"),
  ("msg.not_own_order", "You raised this order: someone else must receive it", "यह ऑर्डर आपने बनाया: इसे कोई और प्राप्त करे", "ഈ ഓർഡർ നിങ്ങൾ ഉണ്ടാക്കിയതാണ്: മറ്റൊരാൾ സ്വീകരിക്കണം"),
  ("msg.not_own_receipt", "You received these goods: someone else must inspect them", "यह माल आपने प्राप्त किया: इसे कोई और जाँचे", "ഈ സാധനങ്ങൾ നിങ്ങൾ സ്വീകരിച്ചതാണ്: മറ്റൊരാൾ പരിശോധിക്കണം"),
  ("msg.not_sellable", "Not listed until Accounts checks the GST rate and a selling rate is set", "Accounts के GST दर जाँचने और बिक्री दर तय होने तक सूची में नहीं", "അക്കൗണ്ട്സ് GST നിരക്ക് പരിശോധിച്ച് വിൽപ്പന നിരക്ക് നിശ്ചയിക്കും വരെ പട്ടികയിൽ ഇല്ല"),

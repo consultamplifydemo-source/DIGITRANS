@@ -77,7 +77,7 @@ var CAPS_KEEP_ = {
     'token_hash', 'request_token_hash', 'request_device_hash', 'phone_hash', 'account_hash', 'pan_hash', 'file_hash', 'document_hash',
     'prev_hash', 'row_hash', 'giver_key', 'respondent_key'],
   // lists of ids, numbers and times kept as text
-  numbers: ['approver_ids', 'assigned_site_ids', 'allowed_category_ids', 'vendor_party_ids', 'party_ids', 'present_ids', 'candidate_ids',
+  numbers: ['details_changed_by', 'tax_changed_by', 'approver_ids', 'assigned_site_ids', 'allowed_category_ids', 'vendor_party_ids', 'party_ids', 'present_ids', 'candidate_ids',
     'start_time', 'end_time', 'shift_start', 'shift_end', 'requested_in', 'requested_out', 'intended_time', 'due_time', 'visit_time',
     'time_from', 'lab_sample_qty', 'sample_qty', 'sample_size']
 };

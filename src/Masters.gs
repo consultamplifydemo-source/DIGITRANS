@@ -125,7 +125,7 @@ function apiPartyGet_(p, user) {
   out.party = {
     id: pt.id, version: pt.version, name: pt.name, legal_name: dtPartyLegal_(pt), party_type: pt.party_type, business_category_id: pt.business_category_id,
     gst_registration: pt.gst_registration, gstin: pt.gstin, pan: typeof dtPartyPanOut_ === 'function' ? dtPartyPanOut_(pt, user) : pt.pan_last4 ? '******' + pt.pan_last4 : '', msme_category: pt.msme_category, udyam_no: pt.udyam_no,
-    verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, phone: pt.primary_phone, email: pt.primary_email,
+    verification: pt.verification, archived: !!pt._archived, createdByMe: pt.created_by === user.id, changedByMe: dtChangedByMe_(pt, 'details_changed_by', user), phone: pt.primary_phone, email: pt.primary_email,
     address: dtPick_(bill, ['id', 'version', 'country_code', 'address_line1', 'address_line2', 'city', 'district', 'state_code', 'region', 'pin_code']),
     shipping: ship.map(function (a) { return dtPick_(a, ['id', 'label', 'country_code', 'address_line1', 'city', 'state_code', 'region', 'pin_code', 'is_default']); }),
     points: points.filter(function (x) { return !x.party_contact_id; }).map(mine),
@@ -393,6 +393,10 @@ function apiPartySave_(p, user) {
     else if (before) {
       if (before.verification === 'verified' && (before.gstin !== gst || (pan && before.pan_hash !== ch.pan_hash) || !dtSameText_(before.name, ch.name, before.company_id) || !dtSameText_(dtPartyLegal_(before), ch.legal_name, before.company_id))) ch.verification = 'unverified';
       if (!user.can('mdm.party.edit')) ch = dtPick_(ch, ['primary_phone', 'primary_email', 'business_category_id']);   // identity stays with Accounts and Sales managers
+      // 30 Dec 2026: whoever changes what Accounts checks (who the party is, its address, bank accounts, documents) does not verify it
+      var wasAddr = dtBillAddr_(before.id) || {}, newAddr = { address_line1: a.address_line1, address_line2: a.address_line2, city: a.city, district: a.district, state_code: india ? a.state_code : '', region: india ? '' : a.region, pin_code: a.pin_code, country_code: country };
+      var detailsChanged = ['name', 'legal_name', 'party_type', 'gst_registration', 'gstin', 'pan_hash', 'msme_category'].some(function (k) { return ch[k] !== undefined && !dtSameDetail_(ch[k], k === 'legal_name' ? dtPartyLegal_(before) : before[k]); }) ||
+        Object.keys(newAddr).some(function (k) { return !dtSameDetail_(newAddr[k], wasAddr[k]); });
       party = tx.update('mdm.party', before.id, ch, p.version);
       party.id = before.id;
     } else {
@@ -470,7 +474,9 @@ function apiPartySave_(p, user) {
       }
     }
     res.id = party.id;
-    if (banks && dtBanksWrite_(tx, user, party.id, banks) && before && before.verification === 'verified') tx.update('mdm.party', party.id, { verification: 'unverified' });   // Drop 17.3
+    var banksChanged = !!banks && dtBanksWrite_(tx, user, party.id, banks);
+    if (banksChanged && before && before.verification === 'verified') tx.update('mdm.party', party.id, { verification: 'unverified' });   // Drop 17.3
+    if (before && (detailsChanged || banksChanged || filed.length)) dtDetailsChanged_(tx, user, before.id, String(p.name).trim());
     if (before && typeof dtPartyResubmit_ === 'function') dtPartyResubmit_(tx, user, before);
     if (filed.length) filedIds = dtDocsRecord_(tx, user, party.id, filed);
     if (waiverAsks.length) dtWaiversRecord_(tx, user, Object.assign({}, party, { id: party.id, name: String(p.name).trim() }), waiverAsks);
@@ -526,11 +532,27 @@ function dtPartyFinance_(p, user, oldC, oldV, L) {
   });
   return apiPartyGet_({ id: p.id }, user);
 }
+/* 30 Dec 2026: nobody verifies their own work. Besides whoever created a party or an item, whoever changed what is checked since it was last
+   verified may not verify it: mdm.party.details_changed_by, mdm.item.tax_changed_by (user ids, comma-separated; emptied by the verification). */
+function dtAddChanger_(list, user) { var a = String(list || '').split(',').filter(Boolean); if (a.indexOf(user.id) < 0) a.push(user.id); return a.join(','); }
+function dtChangedByMe_(row, col, user) { return String(row[col] || '').split(',').indexOf(user.id) >= 0; }
+/** The same detail, whatever its capitals and spaces at the ends (a company in all capitals saves them so). */
+function dtSameDetail_(x, y) { var t = function (v) { return String(v === undefined || v === null ? '' : v).trim().toLowerCase(); }; return t(x) === t(y); }
+/** Call inside a save that changed a party's checked details. The other verifiers are told once when it now waits for one of them. Returns {was, now}: the party's version, for the open form. */
+function dtDetailsChanged_(tx, user, partyId, name) {
+  var pt = Store.get('mdm.party', partyId); if (!pt || pt.created_by === user.id) return null;
+  if (dtChangedByMe_(pt, 'details_changed_by', user)) return null;
+  var row = tx.update('mdm.party', partyId, { details_changed_by: dtAddChanger_(pt.details_changed_by, user) });
+  if (row.verification === 'unverified' && pt.verification !== 'returned' && (pt.verification === 'verified' || user.can('mdm.party.verify')))
+    dtUsersWith_(user, 'mdm.party.verify').forEach(function (u) { if (u.id !== user.id) dtNotify_(tx, u.id, 'Party to verify: ' + (name || pt.name) + ' (changed by ' + user.name + ')', 'verify_parties|mdm.party|' + partyId); });
+  return { was: Number(pt.version), now: Number(row.version) };
+}
 
 function apiPartyVerify_(p, user) {
   var pt = Store.get('mdm.party', p.id);
   if (!pt) throw new DtError('not_found', 'Not found');
   if (pt.created_by === user.id) throw new DtError('sod', 'Someone other than the person who created this party must verify it');
+  if (dtChangedByMe_(pt, 'details_changed_by', user)) throw new DtError('sod', 'You changed this party\'s details: someone other than you must verify it');
   if (typeof dtDocsMissing_ === 'function' && dtDocsRequiredOn_(user)) {
     var miss = dtDocsMissing_(pt);
     if (miss.length) {
@@ -541,7 +563,7 @@ function apiPartyVerify_(p, user) {
   }
   var rec = typeof dtVerifyCheck_ === 'function' ? dtVerifyCheck_(user, pt, p.checks) : null;   // Drop 17.3: Accounts' checklist
   Tx.run('party_verify', user, function (tx) {
-    tx.update('mdm.party', pt.id, { verification: 'verified', verified_by: user.id, verified_on: new Date(), returned_reason: '' }, p.version);
+    tx.update('mdm.party', pt.id, { verification: 'verified', verified_by: user.id, verified_on: new Date(), returned_reason: '', details_changed_by: '' }, p.version);
     if (rec) tx.insert('mdm.party_verification', { party_id: pt.id, outcome: 'verified', checks: JSON.stringify(rec), note: String(p.note || '').slice(0, 500) });
   });
   return apiPartyGet_({ id: p.id }, user);
@@ -642,7 +664,7 @@ function apiItemGet_(p, user) {
   var tx0 = Tax.forItem(i, new Date());
   out.item.tax_follows_hsn = i.tax_follows_hsn === '' || dtBool_(i.tax_follows_hsn);
   out.item.taxNow = tx0.tc ? { id: tx0.tc.id, name: tx0.tc.name, rate: Number(tx0.tc.gst_rate || 0) } : null; out.item.taxError = tx0.error || '';
-  out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
+  out.item.archived = !!i._archived; out.item.createdByMe = i.created_by === user.id; out.item.taxChangedByMe = dtChangedByMe_(i, 'tax_changed_by', user); out.item.canOpen = dtBool_(i.is_stocked) && !hasMoves;
   out.item.onHand = Store.find('purchase.stock_balance', function (b) { return b.item_id === i.id; }).reduce(function (s, b) { return s + Number(b.on_hand || 0); }, 0);
   out.item.usedIn = dtItemUsedIn_(user, i.id);   // Drop 19.57
   // Drop 19.68: Supplied by (the vendors linked to the item); kept here by people who change vendors
@@ -750,10 +772,10 @@ function apiItemSave_(p, user) {
     var taxChanged = !before || before.hsn_sac !== hsn || before.tax_code_id !== p.tax_code_id;
     if (!before || user.can('mdm.item.tax.edit')) { ch.hsn_sac = hsn; ch.tax_code_id = p.tax_code_id; ch.tax_follows_hsn = user.can('mdm.item.tax.edit') ? follows : (before ? dtBool_(before.tax_follows_hsn) : true); }
     else if (taxChanged) throw new DtError('invalid', 'invalid', [{ field: 'hsn_sac', message: 'Only Accounts can change the tax of an existing item' }]);
-    if (taxChanged && before) ch.tax_status = 'proposed';
+    if (taxChanged && before) { ch.tax_status = 'proposed'; if (before.created_by !== user.id) ch.tax_changed_by = dtAddChanger_(before.tax_changed_by, user); }   // 30 Dec 2026: whoever changes the tax does not check it
     // an item following a verified HSN rate needs no separate check
     // (an item already checked and not changed keeps its check: someone outside Accounts may edit its other fields)
-    if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); }
+    if (ch.tax_follows_hsn !== false && hsnRow && hsnRow.rate_status === 'verified' && hsnRow.tax_code_id === p.tax_code_id && !(before && before.tax_status === 'verified' && !taxChanged)) { ch.tax_status = 'verified'; ch.tax_verified_by = hsnRow.rate_verified_by || user.id; ch.tax_verified_on = new Date(); ch.tax_changed_by = ''; }
     if (taxOnly) { /* price and packaging stay as they are */ } else if (p.mrp) ch.packaging_form = 'pre_packaged_labelled'; else if (before && before.packaging_form === 'pre_packaged_labelled' && p.mrp === '') ch.packaging_form = 'loose';
     if (!taxOnly && (user.can('mdm.item.floor_price.edit') || !before)) ch.floor_price = p.floor_price || '';
     if (!taxOnly && p.purchase_rate !== undefined) ch.purchase_rate = p.purchase_rate === '' || p.purchase_rate == null ? '' : Number(p.purchase_rate);
@@ -917,7 +939,7 @@ function dtHsnToItems_(tx, user, code, taxCodeId) {
   var n = 0;
   Store.find('mdm.item', function (i) { return i.hsn_sac === code && (i.tax_follows_hsn === '' || dtBool_(i.tax_follows_hsn)); }).forEach(function (i) {
     if (i.tax_code_id === taxCodeId && i.tax_status === 'verified') return;
-    tx.update('mdm.item', i.id, { tax_code_id: taxCodeId, tax_status: 'verified', tax_verified_by: user.id, tax_verified_on: new Date() }); n++;
+    tx.update('mdm.item', i.id, { tax_code_id: taxCodeId, tax_status: 'verified', tax_verified_by: user.id, tax_verified_on: new Date(), tax_changed_by: '' }); n++;
   });
   return n;
 }
@@ -950,12 +972,13 @@ function dtItemMend_(i) {
 function apiItemVerifyTax_(p, user) {
   var i = Store.get('mdm.item', p.id); if (!i) throw new DtError('not_found', 'Not found');
   if (i.created_by === user.id) throw new DtError('sod', 'Someone other than the person who created this item must verify its tax');
+  if (dtChangedByMe_(i, 'tax_changed_by', user)) throw new DtError('sod', 'You changed this item\'s tax: someone other than you must check it');
   var miss = dtItemMissing_(i); if (miss.length) throw new DtError('invalid', 'Fill in the fields marked in red and save the item before checking its tax', miss);
   var tc = Store.get('mdm.tax_code', i.tax_code_id);
   if (tc && tc.valid_to && dtDay_(tc.valid_to) < dtDay_()) throw new DtError('invalid', tc.name + ' has ended. Choose the current rate first.');
   var hsn = Store.find('mdm.hsn_sac', function (h) { return h.code === String(i.hsn_sac); })[0];
   Tx.run('item_tax_verify', user, function (tx) {
-    tx.update('mdm.item', i.id, Object.assign(dtItemMend_(i), { tax_status: 'verified', tax_verified_by: user.id, tax_verified_on: new Date() }), p.version);
+    tx.update('mdm.item', i.id, Object.assign(dtItemMend_(i), { tax_status: 'verified', tax_verified_by: user.id, tax_verified_on: new Date(), tax_changed_by: '' }), p.version);
     // the first check of an item also settles its code's rate, so later items with the same code follow it
     if (hsn && hsn.rate_status !== 'verified' && (!hsn.tax_code_id || hsn.tax_code_id === i.tax_code_id))
       tx.update('mdm.hsn_sac', hsn.id, { tax_code_id: i.tax_code_id, rate_status: 'verified', rate_verified_by: user.id, rate_verified_on: new Date() });

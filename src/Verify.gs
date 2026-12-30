@@ -317,7 +317,7 @@ function apiVerifyList_(p, user) {
     out.items = items.filter(function (i) { return i.tax_status !== 'verified'; }).map(function (i) {
       var t = tax[i.tax_code_id];
       return { id: i.id, version: i.version, code: i.code, name: i.name, hsn: i.hsn_sac || '', gst: t ? dtNum_(t.gst_rate) : null, taxName: t ? t.name : '', ended: !!(t && t.valid_to && dtDay_(t.valid_to) < dtDay_()),
-        by: names[i.updated_by || i.created_by] || '', at: i.updated_at || i.created_at, mine: i.created_by === user.id };
+        by: names[i.updated_by || i.created_by] || '', at: i.updated_at || i.created_at, mine: i.created_by === user.id, changed: dtChangedByMe_(i, 'tax_changed_by', user) };
     });
     var uses = {}; items.forEach(function (i) { if (i.hsn_sac) uses[i.hsn_sac] = (uses[i.hsn_sac] || 0) + 1; });
     out.hsn = Store.find('mdm.hsn_sac', function (h) { return h.rate_status !== 'verified'; }).map(function (h) {
