@@ -4,6 +4,7 @@
 //   (Ravi's 6 days of casual leave and the 5 days of EL given on 10 Oct are not counted; Neo joined on 5 Oct).
 //   Posted by someone other than who raised it: Dr 5425 Leave encashment / Cr 2475 Provision for leave encashment ₹23,467.
 //   as on 31 Oct 2026: Ravi 20 + 5 − 4 encashed = 21 days = ₹19,600; Biju ₹4,800; Neo 3 days, no salary yet = ₹0: ₹24,400, change ₹933.
+require('./pindate.js')('2026-12-30T10:00');   // its dates are fixed: the year 2026 and the financial year 2026-27
 const { check, signInAs, addUser, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ') || JSON.stringify(r).slice(0, 200);

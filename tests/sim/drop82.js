@@ -2,6 +2,7 @@
 // (inside and bridging), half days of the person's own shift, documents, balances held while waiting, routes (HR staff to
 // the top), decisions, cancellation, attendance laid over by leave, notice period (forfeit, notice-period leave decided by
 // HR), year-end carry-forward / lapse / encashment, leave earned by days worked, comp-off for holiday work and its lapse.
+require('./pindate.js')('2026-11-14T10:00');   // its dates are fixed: the last working day of 31 December 2026 must still be to come
 const { check, signInAs, addUser, done } = require('./lib.js');
 const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).slice(0, 900)); return r.data; };
 const err = r => (r.errors || []).map(e => (e.field || '') + ':' + e.message).join(' | ');
