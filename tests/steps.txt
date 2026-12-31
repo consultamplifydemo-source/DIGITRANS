@@ -137,6 +137,7 @@ node tests/sim/selfverify.js
 node tests/sim/uiselfverify.js
 node tests/sim/sentback.js
 node tests/sim/uisentback.js
+node tests/sim/uibankfix.js
 node tests/sim/drop174.js
 node tests/sim/drop175.js
 node tests/sim/drop177.js

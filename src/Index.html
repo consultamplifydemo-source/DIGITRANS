@@ -1950,7 +1950,7 @@ PAGES.partyForm = function () {
     fld('p_gstin', T('field.gstin', 'GST number'), x.gstin, ' autocapitalize="characters" maxlength="15" oninput="pfGst()"' + rid, 'gstin') +
     fld('p_pan', T('field.pan', 'PAN'), x.pan, ' autocapitalize="characters" maxlength="10"' + rid, 'pan') +
     sel('p_msme_category', T('field.msme', 'MSME'), opts(d.msme), x.msme_category, 'msme_category', rid) + '</div>';
-  if (partOn('accounts') || partOn('bills')) html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3; Drop 22: bank accounts are for paying, with Accounts or Supplier bills
+  if (banksOn()) html += bkCard(x, india, isNew ? '' : (x.canBanks ? '' : ' disabled'));   // Drop 17.3
   // phones and emails
   html += '<div class="card" data-f="points"><b class="row">' + ms('contact_phone') + esc(T('field.phones', 'Phones and emails')) + (cro ? ' <span class="chip">' + ms('lock', 'font-size:16px') + ' ' + esc(T('feature.contacts', 'Save contacts')) + '</span>' : '') + '</b>' + x.points.map(pointRow).join('') +
     (cro ? '' : '<div class="row"><button class="btn ghost grow" onclick="ptAdd(\'mobile\')">' + ms('add_call') + esc(T('field.add_phone', 'Add phone')) + '</button><button class="btn ghost grow" onclick="ptAdd(\'email\')">' + ms('alternate_email') + esc(T('field.add_email', 'Add email')) + '</button></div>') + '</div>';
@@ -2026,7 +2026,7 @@ function savePartyNow(ignoreDup) {
   var p = { id: x.id || null, version: x.version, ignoreDuplicates: !!ignoreDup,
     name: x.name, legal_name: x.legal_name, party_type: x.party_type, business_category_id: x.business_category_id, gstin: x.gstin, pan: x.pan, msme_category: x.msme_category,
     isCustomer: x.isCustomer, isVendor: x.isVendor, address: x.address, points: x.points, contacts: (x.contacts || []).map(function (k) { return { id: k.id || '', version: k.version, remove: !!k.remove, name: k.name, designation: k.designation, purpose: k.purpose, is_primary: !!k.is_primary, mobile: k.mobile, email: k.email }; }), customer: x.customer, vendor: x.vendor };
-  if (isNewOrBanks(x) && (partOn('accounts') || partOn('bills'))) p.banks = bkSend(x);
+  if (isNewOrBanks(x) && banksOn()) p.banks = bkSend(x);
   if (!x.id) { p.documents = docsSend(S.pfDocs, docSlots(!!x.isVendor, x.gstin)); p.waivers = collectWaivers('pf', docSlots(!!x.isVendor, x.gstin), S.pfDocs || {}); }
   call('parties.save', p, function (d) {
     if (d.duplicates) {
@@ -6227,6 +6227,8 @@ function cpPeople(list) {
 }
 
 /* ---------------- Drop 17.3: bank accounts, what a file was read to show, Accounts' checklist ---------------- */
+/** A party's bank accounts show with Accounts, Supplier bills or the Purchase desk (31 Dec 2026, ABTEC: vendors give a cancelled cheque and Accounts verify the account there too); a Sales product has none. */
+function banksOn() { return partOn('accounts') || partOn('bills') || partOn('desk'); }
 function isNewOrBanks(x) { return !x.id || x.canBanks; }
 function bkCollect(x) {
   (x.banks || []).forEach(function (b, i) {
