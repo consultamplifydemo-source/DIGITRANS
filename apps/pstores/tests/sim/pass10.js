@@ -60,7 +60,8 @@ for (const set of ['pass6', 'pass7']) {
   const co = Store.all('mdm.company')[0];
 
   // ---- the night after, twice in a row
-  at(ymd(new Real(Real.now() + 86400000)) + 'T01:00');
+  const night1 = ymd(new Real(Real.now() + 86400000));
+  at(night1 + 'T01:00');
   const c0 = counts();
   runAll(set + ' night 1');
   const c1 = counts();
@@ -76,7 +77,8 @@ for (const set of ['pass6', 'pass7']) {
   at(last + 'T01:00'); runAll(set + ' ' + last);
   at(first + 'T01:00'); const s1 = runAll(set + ' ' + first);
   const c3 = counts();
-  check(set + ' ' + first + ': the vendor scores of the month are worked out on the 1st', c3.scores > c2.scores || /ok: 0/.test(s1.scoring.last_result) && !Store.all('purchase.supplier_bill').length, [c2.scores, c3.scores, s1.scoring.last_result]);
+  const before = night1.slice(8) === '01' ? c0 : c2;   // run on the last day of a month, the night after was already the 1st and made the scores
+  check(set + ' ' + first + ': the vendor scores of the month are worked out on the 1st', c3.scores > before.scores || /ok: 0/.test(s1.scoring.last_result) && !Store.all('purchase.supplier_bill').length, [before.scores, c3.scores, s1.scoring.last_result]);
   check(set + ' ' + first + ': the ABC classes are worked out on the 1st', /ABC/.test(s1.count_abc.last_result), s1.count_abc.last_result);
   at(first + 'T01:30'); runAll(set + ' ' + first + ' again');
   const c4 = counts();
