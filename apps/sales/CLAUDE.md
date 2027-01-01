@@ -155,7 +155,8 @@ parties not customers or vendors, tax from the item master, archive, deploy only
   (overdue customers), integrity, archive. `jobHourly`: approval_reminders.
 
 ## Build and deploy
-- **Live: `dtsales` @8, 31 Dec 2026**, commit 6edf8bf: Home tells the DigiTrans account when a background job has stopped running (`dtJobsLate_`, `jobsLateBox`; from main 6adf46a). Dictionary `sales-1.4` (captions `app.job_*`); `setupAll()` run in its editor on 31 Dec 2026 until it changed nothing. Tests `jobslate.js`, `uijobslate.js`.
+- **Live: `dtsales` @9, 2 Jan 2027**, commit aa308b6: Settings fits a phone: rows of choices and long setting names wrap (`drawSettings`; from main b110a0e). No dictionary change, no setupAll. Test `uisetfit.js`.
+- **Before: `dtsales` @8, 31 Dec 2026**, commit 6edf8bf: Home tells the DigiTrans account when a background job has stopped running (`dtJobsLate_`, `jobsLateBox`; from main 6adf46a). Dictionary `sales-1.4` (captions `app.job_*`); `setupAll()` run in its editor on 31 Dec 2026 until it changed nothing. Tests `jobslate.js`, `uijobslate.js`.
 - **Before: `dtsales` @7, 30 Dec 2026**, commit 20a4bcc: whoever added a party corrects it while Accounts has it sent back (from main 7ce4589). No dictionary change. Tests `sentback.js`, `uisentback.js`.
 - **Before: `dtsales` @6, 30 Dec 2026**, commit 15087a1: nobody verifies a party or an item's tax they changed themselves (from main b8812ac). Dictionary `sales-1.3`, cut from the full system's dd-3.12 (two columns, two captions); `setupAll()` run 30 Dec 2026, a second run changed nothing. Tests `selfverify.js`, `uiselfverify.js`.
 - **Before: `dtsales` @5, 28 Dec 2026**, commit 907437b: Modules asks for `modules.list` and `dash.defaults` together (`dashDefaultsLoad`; from the HR app), so it opens in one round. No dictionary change, no setupAll. Test `uimodules.js`.
