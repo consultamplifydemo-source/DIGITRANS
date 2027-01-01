@@ -30,7 +30,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   let m = await p.textContent('main');
   expect('with no positions the chart is not blank: it explains and shows the structure (CEO above GM)', /No positions are open yet/.test(m) && (await p.$$('main .ocn')).length === 2 && m.indexOf('Chief Executive Officer') < m.indexOf('General Manager'));
   await p.click('main button:has-text("Show job-role designations that are off")'); await p.waitForTimeout(500);
-  expect('the 75 job-role designations show on request, greyed, on their lines', (await p.$$('main .ocn')).length === 77);
+  const nJob = Store.find('mdm.role', r => r.kind === 'job').length;   // 75, and 3 for R&D since Drop 26
+  expect('the job-role designations (' + nJob + ') show on request, greyed, on their lines', nJob >= 75 && (await p.$$('main .ocn')).length === nJob + 2);
   await p.screenshot({ path: path.join(__dirname, 'aorg-1.png'), fullPage: false });
   ok(api('jobroles.apply', { changes: [{ code: 'QC_INSPECTOR', on: true }], reason: 'Inspect goods' }, sup), 'on');
   await p.click('main button:has-text("Structure")'); await p.waitForTimeout(800);

@@ -105,7 +105,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await d.click('header .iconbtn[onclick="helpOpen()"]'); await wait(d);
   expect('desktop: Help opens at Supplier bills', (await help(d)).includes('three-way') || (await help(d)).includes('matched against the order'));
   await d.click('.hbtn:has-text("See it in the workflow")'); await wait(d, 400);
-  expect('desktop: request to pay chart with every branch', (await d.$$('#hsvg .hn')).length === 26 && (await d.$$eval('#hsvg .helab', x => x.length)) >= 15);
+  expect('desktop: request to pay chart with every branch', (await d.$$('#hsvg .hn')).length === HELP_FLOWS.filter(f => f.id === 'p2p')[0].nodes.length && (await d.$$eval('#hsvg .helab', x => x.length)) >= 15);
   await d.screenshot({ path: path.join(OUT, 'h-5-p2p-desktop.png'), fullPage: false });
   for (const fl of ['overview', 'grn', 'party', 'stock', 'people', 'approvals', 'o2c']) {
     await d.evaluate(f => helpGo('flow', { flow: f }), fl); await wait(d, 200);

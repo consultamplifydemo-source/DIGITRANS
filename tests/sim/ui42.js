@@ -104,7 +104,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   const o = ok(api('orders.list', {}, tok.exec), 'ol')[0];
   Tx.run('t', Auth.context(Store.find('mdm.user', u => u.login === 'digitrans.admin')[0], Store.all('mdm.company')[0], ''), tx => tx.update('sales.sales_order', o.id, { status: 'cancelled' }));
   ok(api('archive.record', { table: 'sales.sales_order', id: o.id }, dt), 'arch');
-  await as('exec'); await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait(700); await p.click('.chips button >> nth=3'); await wait(500);
+  await as('exec'); await toTile(p, 'Order', false); await p.click('.tile:has-text("Order")'); await wait(700); await p.click('.chips button:has-text("All")'); await wait(500);
   expect('archived order hidden from the everyday list', !(await p.textContent('#olist')).includes('Sharma'));
   await p.check('.archtoggle input'); await wait(700);
   expect('"Include archived" shows it, marked', (await p.textContent('#olist')).includes('Sharma') && (await p.textContent('#olist')).includes('Archive'));

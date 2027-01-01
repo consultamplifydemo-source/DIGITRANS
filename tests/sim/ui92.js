@@ -2,7 +2,7 @@
 // the storekeeper receives a new batch, gives material choosing another batch with a reason, holds a batch from the Batches
 // screen; the store manager releases it; a delivery keeps the customer's least shelf life left; a recall lists the customer,
 // who is marked told, and the recall is closed. Malayalam captions.
-const { signInAs, party, editParty } = require('./lib.js');
+const { signInAs, party, editParty, approvePending } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -67,7 +67,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   // ---------- 2. The storekeeper receives a new batch
   const vendor = ok(api('parties.save', party({ name: 'Amul Distributors', gstin: '32AAACA1234F1Z1', phone: '9847000001', customer: false, vendor: true }), tok.pexec), 'vendor').party;
   ok(api('parties.verify', { id: vendor.id, version: Store.get('mdm.party', vendor.id).version }, tok.accMgr), 'verify');
-  ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: it0.id, qty: 50, rate: 210 }], submit: true }, tok.pexec), 'po');
+  approvePending(ok(api('po.save', { vendorPartyId: vendor.id, lines: [{ item_id: it0.id, qty: 50, rate: 210 }], submit: true }, tok.pexec), 'po').order.id);   // Drop 24: someone else approves
   await as('kumar@demo.in');
   await tile('Receive goods');
   expect('the receiving line asks for the batch (needed) and the made-on date', await p.$('#gb0_0') !== null && await p.$('#gm0_0') !== null && (await text()).includes('*'));

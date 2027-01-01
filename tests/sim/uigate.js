@@ -21,7 +21,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const html = fs.readFileSync(path.join(__dirname, '../../src/Index.html'), 'utf8').replace('<script>', `<script>
   window.google={script:{get run(){var s,f;var o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o},api:function(a,p,t){window.__api(a,p,t).then(function(r){s&&s(r)},function(e){f&&f(e)})}};return o}}};`);
   const file = path.join(__dirname, 'pagegate3.html'); fs.writeFileSync(file, html);
-  const mk = async () => { const c = await b.newContext({ viewport: { width: 1366, height: 900 } }); const p = await c.newPage(); p.setDefaultTimeout(3000); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('ok'));
+  const mk = async () => { const c = await b.newContext({ viewport: { width: 1366, height: 900 } }); const p = await c.newPage(); p.setDefaultTimeout(3000); p.setDefaultNavigationTimeout(30000); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('ok'));
     await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t)))); return p; };
   const wait = (p, ms = 450) => p.waitForTimeout(ms);
   const signIn = async (p, login, pin, totp) => { await p.goto('file://' + file); await p.evaluate(() => sessionStorage.clear()); await p.goto('file://' + file); await wait(p);

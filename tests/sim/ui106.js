@@ -67,6 +67,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await p.evaluate(() => { S.td = { tab: 'ours' }; go('tdsReturns'); }); await wait(900);
   await p.setInputFiles('#td_file', { name: 'st.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }); await wait(1200);
   expect('the statement line waits', (await main()).includes('In the tax statement, not in our books · 1'));
+  await p.evaluate(() => { document.getElementById('toasts').innerHTML = ''; closeModal(); });   // messages, and the PDF pop-up that opens after a receipt (Drop 17.1), stay until closed
   await p.click('button:has-text("Match")'); await wait(400); await p.click('button:has-text("Match") >> nth=-1'); await wait(1000);
   t = await main(); expect('matched', t.includes('Matched · 1') && !t.includes('not in our books')); expect('fits a phone', await fits()); await shot('5-ours');
   await tab('TCS set-up'); expect('TCS set-up says it is off', (await main()).includes('TCS is off')); expect('fits a phone', await fits());

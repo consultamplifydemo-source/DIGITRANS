@@ -1,6 +1,6 @@
 // Drop 17.9 on screen, phone width: the item's checklist editor asks Mandatory or optional and the good band; the inspector picks
 // good / acceptable / rejected, sees each grade live, and a rejected mandatory check says the whole quantity will be rejected; Malayalam.
-const { signInAs, addUser, party } = require('./lib.js');
+const { signInAs, addUser, party, approvedPo } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -53,7 +53,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('fits the phone', await fits());
 
   // ---------- goods arrive; the inspector checks them
-  const mkPo = qty => { const o = ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 55 }] }, pe.tok), 'po').order; return ok(api('po.submit', { id: o.id }, pe.tok), 'sub').order; };
+  const mkPo = qty => { const o = ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty, rate: 55 }] }, pe.tok), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, pe.tok), 'sub').order, pe.tok); };
   const o = mkPo(100); const g = ok(api('grn.create', { poId: o.id, lines: [{ poLineId: o.lines[0].id, qty: 100 }] }, store), 'grn').result;
   await signIn(insp.login, '583920');
   await p.evaluate(() => go('inspect')); await wait(900);

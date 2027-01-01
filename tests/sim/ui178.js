@@ -1,6 +1,6 @@
 // Drop 17.8 on screen, phone width: messages stay until tapped; missing item fields in red with their names; the supplier bill has no
 // GST box; Move to archive grey while the item is active; a reason button grey until the reason is typed; Shared credit limits; Malayalam.
-const { signInAs, addUser, party, editParty } = require('./lib.js');
+const { signInAs, addUser, party, editParty, approvedPo } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -18,7 +18,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const br = Store.get('mdm.item', bare.id); Store.apply('mdm.item', [], [{ id: br.id, row: Object.assign({}, br, { item_category_id: '', tax_status: 'proposed' }) }]); Store._memo = {};
   const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847000198', customer: false, vendor: true }), pexec), 'v').party;
   ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc.tok), 'verify');
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
   ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store.tok), 'grn');
   const c1 = ok(api('parties.save', party({ name: 'Varkey Group Head Office', phone: '9847100011', segment: 'wholesaler' }), exec), 'c1').party;
   const c2 = ok(api('parties.save', party({ name: 'Varkey Group Aluva', phone: '9847100012', segment: 'wholesaler' }), exec), 'c2').party;

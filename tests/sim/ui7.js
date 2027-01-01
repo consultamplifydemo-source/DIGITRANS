@@ -1,7 +1,7 @@
 // Drop 7 in the real page, at phone width and at desktop width: the grouped home screen, the side menu on a wide screen,
 // returned goods decided out of quarantine, freight paid on arrival, a refund voucher, a checklist written on screen, and
 // customers imported from an Excel file built from the downloaded template.
-const { signInAs, party, editParty } = require('./lib.js');
+const { signInAs, party, editParty, approvedPo } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -35,7 +35,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   ok(api('credit.receive', { id: cn.id, version: aw.version, lines: [{ lineId: aw.lines[0].id, qty: 4, condition: 'damaged' }] }, tok.store), 'recv');
   const vend = ok(api('parties.save', party({ name: 'Kochi Fasteners', phone: '9847100001', gstin: '32AAACK1111F1Z1', pan: 'AAACK1111F', party_type: 'company', customer: false, vendor: true }), tok.pexec), 'v').party;
   ok(api('parties.verify', { id: vend.id, version: Store.get('mdm.party', vend.id).version }, tok.accMgr), 'ver');
-  const po = (() => { const x = ok(api('po.save', { vendorPartyId: vend.id, freight_terms: 'we_pay_transporter', freight_estimate: 900, lines: [{ item_id: bolt.id, qty: 20, rate: 58 }] }, tok.pexec), 'po').order; return ok(api('po.submit', { id: x.id }, tok.pexec), 's').order; })();
+  const po = (() => { const x = ok(api('po.save', { vendorPartyId: vend.id, freight_terms: 'we_pay_transporter', freight_estimate: 900, lines: [{ item_id: bolt.id, qty: 20, rate: 58 }] }, tok.pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: x.id }, tok.pexec), 's').order, tok.pexec); })();
   ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, tok.store), 'grn');
   ok(api('receipts.create', { partyId: cust.id, amount: 11800, mode: 'neft_rtgs', instrument_no: 'UTR90', advance: true, advance_tax_code_id: g18 }, tok.acct), 'adv');
 

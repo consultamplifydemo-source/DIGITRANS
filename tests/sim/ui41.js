@@ -73,9 +73,10 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await p.fill('#pv1', '04 234 5678'); await p.selectOption('#pl1', 'accounts'); await p.click('.line[data-f="point1"] button.mini:has-text("Landline")'); await wait(200);
   await p.click('button:has-text("Add email")'); await wait(300);
   await p.fill('#pv2', 'Orders@GulfSpice.ae');
-  await p.fill('#ct_name', 'Ahmed Rahman'); await p.fill('#ct_designation', 'Purchase manager');
-  expect('contact mobile defaults to the country too', await p.inputValue('#ct_mc') === 'AE');
-  await p.fill('#ct_mv', '55 765 4321'); await p.fill('#ct_em', 'ahmed@gulfspice.ae');
+  await p.click('button:has-text("Add a contact person")'); await wait(300);   // Drop 17.4: any number of contact people
+  await p.fill('#cp_name0', 'Ahmed Rahman'); await p.fill('#cp_des0', 'Purchase manager');
+  expect('contact mobile defaults to the country too', await p.inputValue('#cp_mc0') === 'AE');
+  await p.fill('#cp_mv0', '55 765 4321'); await p.fill('#cp_em0', 'ahmed@gulfspice.ae');
   expect('"Buys from us as" set to Overseas buyer', await p.inputValue('#cu_segment') === 'overseas_buyer');
   expect('party form fits a phone (no sideways scroll)', await noSideways());
   await shot('d41-5-party-new');
@@ -87,14 +88,14 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await shot('d41-6-party-saved');
 
   // 4. the same form in Hindi
-  await p.click('header .iconbtn[aria-label="Back"]'); await wait(400); await p.click('header .iconbtn[aria-label="Back"]'); await wait(500);
+  await p.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(700);
   await p.click('.lang:has-text("हिंदी")'); await wait(700);
   await toTile(p, 'पार्टियाँ', false); await p.click('.tile:has-text("पार्टियाँ")'); await wait(700);
   await p.click('#plist .item'); await wait(800);
   const hi = await optionTexts();
   expect('options in Hindi (कंपनी, विदेशी खरीदार, ऑफ़िस)', hi.includes('कंपनी') && hi.includes('विदेशी खरीदार') && hi.includes('ऑफ़िस'), hi.slice(0, 12));
   await shot('d41-7-party-hi');
-  await p.click('header .iconbtn >> nth=0'); await wait(300); await p.click('header .iconbtn >> nth=0'); await wait(500);
+  await p.click('header .iconbtn[onclick^="go(\'home\'"]'); await wait(700);
   await p.click('.lang:has-text("English")'); await wait(500);
 
   // 5. purchase registers a vendor in India

@@ -29,7 +29,8 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await signIn(d, 'super@demo.in', '583920');
   await tile(d, 'Job roles');
   expect('the page lists job roles by department, with system roles always on', (await d.$$('main .item[data-role]')).length > 80 && (await d.textContent('main')).includes('Always on') && (await d.textContent('main')).includes('Quality Inspector'));
-  expect('all job roles start off: 0 / 75', (await d.textContent('.banner')).includes('0 / 75'));
+  const nJob = Store.find('mdm.role', r => r.kind === 'job').length;   // 75, and 3 for R&D since Drop 26
+  expect('all job roles start off: 0 / ' + nJob, nJob >= 75 && (await d.textContent('.banner')).includes('0 / ' + nJob));
   expect('no Update until something is switched', (await st(d, '#jrApply')) === 'gone');
   await d.fill('#jr_q', 'inspector'); await wait(d, 600);
   expect('search narrows the list', (await d.$$('main .item[data-role]')).length <= 3);

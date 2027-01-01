@@ -1,5 +1,5 @@
 // Drop 5 in the real page: modules switched in one Update, then request → store issue → purchase order → receive → inspect → bill → pay, each by the right person.
-const { signInAs, party } = require('./lib.js');
+const { signInAs, party, approvePending } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -76,7 +76,9 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   expect('order form fits a phone', await fits());
   await shot('d5-4-po-form');
   await p.click('main .btn:has-text("Send")'); await wait(900);
-  expect('inside her limit: approved; printable order with GST total 6,962', (await main()).includes('Approved') && (await main()).includes('6,962') && (await main()).includes('PURCHASE ORDER'));
+  expect('sent: it waits for someone else to approve it (Drop 24)', (await main()).includes('Waiting for approval') || (await main()).includes('Awaiting approval'));
+  const po5 = Store.all('purchase.purchase_order').slice(-1)[0]; approvePending(po5.id); await p.evaluate(id => openPo(id), po5.id); await wait(900);
+  expect('approved; printable order with GST total 6,962', (await main()).includes('Approved') && (await main()).includes('6,962') && (await main()).includes('PURCHASE ORDER'));
   expect('purchase order fits a phone', await fits());
   await shot('d5-5-po');
 

@@ -306,3 +306,4 @@ node tests/sim/modoff.js
 node tests/sim/uimodoff.js
 node tests/sim/jobslate.js
 node tests/sim/uijobslate.js
+node tests/sim/ui1936.js

@@ -1,6 +1,6 @@
 // Drop 7.3 in the real page, on a phone: freight paid and a transporter's bill on goods still waiting for inspection show
 // the share held until inspection, with a note; after inspection the freight payment shows it moved; Malayalam too.
-const { signInAs, party } = require('./lib.js');
+const { signInAs, party, approvedPo } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -23,7 +23,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const vend = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847000003', customer: false, vendor: true }), pexec), 'v').party;
   const carrier = ok(api('parties.save', party({ name: 'Malabar Roadways', gstin: '32AAACM4321F1Z9', phone: '9847000004', customer: false, vendor: true }), pexec), 'c').party;
   [vend, carrier].forEach(v => ok(api('parties.verify', { id: v.id, version: Store.get('mdm.party', v.id).version }, accMgr), 'ver'));
-  const o = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: 'we_pay_transporter', lines: [{ item_id: sheet.id, qty: 100, rate: 300 }, { item_id: gloves.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 's').order;
+  const o = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, freight_terms: 'we_pay_transporter', lines: [{ item_id: sheet.id, qty: 100, rate: 300 }, { item_id: gloves.id, qty: 100, rate: 100 }] }, pexec), 'po').order.id }, pexec), 's').order, pexec);
   ok(api('grn.create', { poId: o.id, lines: o.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
   const g = Store.find('purchase.goods_receipt', x => x.purchase_order_id === o.id)[0];
   const bank = ok(api('freight.open', {}, store), 'fo').banks.find(x => x.kind !== 'cash');
@@ -76,7 +76,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   await shot('3-freight-moved');
 
   // ---------- 4. in Malayalam
-  const fp2 = (() => { const o2 = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, lines: [{ item_id: sheet.id, qty: 10, rate: 300 }] }, pexec), 'po2').order.id }, pexec), 's2').order;
+  const fp2 = (() => { const o2 = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: vend.id, expected_date: today, lines: [{ item_id: sheet.id, qty: 10, rate: 300 }] }, pexec), 'po2').order.id }, pexec), 's2').order, pexec);
     ok(api('grn.create', { poId: o2.id, lines: o2.lines.map(l => ({ poLineId: l.id, qty: 10 })) }, store), 'grn2');
     const g2 = Store.find('purchase.goods_receipt', x => x.purchase_order_id === o2.id)[0];
     return ok(api('freight.pay', { grnId: g2.id, transporter_name: 'Ravi Lorry Service', transporter_pan: 'ABCPR1234K', lr_no: 'LR-902', amount: 400, gst_mode: 'none', tds_mode: 'declaration', mode: 'upi', reference: 'UPI-77882', bank_account_id: bank.id }, store), 'fp2'); })();

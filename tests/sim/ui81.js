@@ -41,7 +41,7 @@ const HO = { latitude: 9.9816, longitude: 76.2999 };
   const file = path.join(OUT, 'page81.html'); fs.writeFileSync(file, html);
   const mk = async (w, h, geo) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, geolocation: geo || HO, permissions: ['geolocation', 'camera'] });
-    const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('Typed the wrong time'));
+    const p = await ctx.newPage(); await p.clock.setFixedTime(new Date('2026-11-16T09:33:00+05:30')); p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept('Typed the wrong time'));
     await p.exposeFunction('__api', (a, pl, t) => JSON.parse(JSON.stringify(api(a, pl, t)))); return p;
   };
   const wait = (p, ms = 500) => p.waitForTimeout(ms);

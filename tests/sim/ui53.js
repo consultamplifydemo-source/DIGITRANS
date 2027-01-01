@@ -1,6 +1,6 @@
 // Drop 5.3 in the real page: Accounts gives a vendor a TDS code, the bill shows TDS, Purchase raises a debit note that Accounts posts,
 // freight is shared over receipts, and the store sends material for job work and takes the unused part back.
-const { signInAs, party } = require('./lib.js');
+const { signInAs, party, approvedPo } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -56,7 +56,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('vendor TDS code saved from the party screen', Store.find('mdm.vendor', v => v.party_id === v1.id)[0].tds_tax_code_id === c194.id);
 
   // a bill above the single limit
-  const mkPo = (vendorId, lines, extra) => { const o = ok(api('po.save', Object.assign({ vendorPartyId: vendorId, expected_date: today, lines }, extra || {}), tok.pexec), 'po').order; return ok(api('po.submit', { id: o.id }, tok.pexec), 'sub').order; };
+  const mkPo = (vendorId, lines, extra) => { const o = ok(api('po.save', Object.assign({ vendorPartyId: vendorId, expected_date: today, lines }, extra || {}), tok.pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, tok.pexec), 'sub').order, tok.pexec); };
   const po = mkPo(v1.id, [{ item_id: steel.id, qty: 20, rate: 2000 }]);
   ok(api('grn.create', { poId: po.id, lines: [{ poLineId: po.lines[0].id, qty: 20 }] }, tok.store), 'grn');
   const bill = ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KSW-9', vendor_bill_date: today, lines: [{ poLineId: po.lines[0].id, qty: 20 }] }, tok.acct), 'bill');

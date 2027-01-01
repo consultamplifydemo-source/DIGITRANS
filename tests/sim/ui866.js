@@ -1,6 +1,6 @@
 // Drop 8.6.6 in the real page, on a phone: B's payment to A shows in B's Group balances (Malayalam) as not yet recorded by A; A's
 // Accounts sees it on Collect under Payments from group companies and records the receipt.
-const { signInAs, party, editParty } = require('./lib.js');
+const { signInAs, party, editParty, approvedPo } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -31,7 +31,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   ok(editParty(acc, custB.id, b => Object.assign(b.customer, { credit_limit: 500000, credit_status: 'open', payment_term_id: t30 })), 'credit');
   ok(api('groups.save', { name: 'Kerala Spices LLP', relation: 'subsidiary', legal_form: 'llp', pan: 'AAKFK1234L', holding_pct: 60, party_id: custB.id, company_ref_id: B }, owner), 'link A');
   ok(api('company.switch', { id: B }, dt), 'dt to B again');
-  const po = ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order;
+  const po = approvedPo(ok(api('po.save', { vendorPartyId: vendA.id, lines: [{ item_id: itB.id, qty: 2, uom: 'BAG', rate: 1500 }], submit: true }, pexB), 'po').order, pexB);
   ok(api('company.switch', { id: A.id }, dt), 'dt to A again');
 
   const b = await chromium.launch();

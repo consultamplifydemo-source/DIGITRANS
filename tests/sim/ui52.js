@@ -1,7 +1,7 @@
 // Drop 5.2 in the real page: a checklist written on the item (mandatory and optional points, Drop 17.9), an arrival at the gate, receiving with
 // the checklist (live grades, a part rejected, return note), a lab sample drawn and sent, the blind lab's report, the claim it raises,
 // a bill dispute resolved by credit note, the payment queue, the day-end count, vendor scores and a register.
-const { signInAs, party } = require('./lib.js');
+const { signInAs, party, approvedPo } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -24,7 +24,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const v1 = vend('Kerala Polymers', '32AAACK1111F1Z1', '9847100001');
   const yesterday = new Date(Date.now() + 19800000 - 864e5).toISOString().slice(0, 10);
   ok(api('checklists.save', { itemId: resin.id, kind: 'lab', effective_from: yesterday, params: [{ parameter: 'Purity', unit: '%', kind: 'number', min: 98, criticality: 'critical' }] }, tok.pexec), 'lab cl');
-  const mkPo = (lines) => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: new Date(Date.now() + 19800000).toISOString().slice(0, 10), lines }, tok.pexec), 'po').order; return ok(api('po.submit', { id: o.id }, tok.pexec), 'sub').order; };
+  const mkPo = (lines) => { const o = ok(api('po.save', { vendorPartyId: v1.id, expected_date: new Date(Date.now() + 19800000).toISOString().slice(0, 10), lines }, tok.pexec), 'po').order; return approvedPo(ok(api('po.submit', { id: o.id }, tok.pexec), 'sub').order, tok.pexec); };
 
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));

@@ -1,7 +1,7 @@
 // Drop 9.2.1 in the real page, on a phone: the store manager gives sugar a 50 kg bag and buys it in bags; Purchase orders bags
 // (the rate per bag comes from the kg rate, the screen shows the kg); the storekeeper receives bags (stock in kg); Sales sells
 // bags (price per bag from the kg rate); the storekeeper delivers them. Malayalam captions on the item form.
-const { signInAs, party, editParty } = require('./lib.js');
+const { signInAs, party, editParty, approvePending } = require('./lib.js');
 const toTile = require('./tilenav.js');   // Drop 25.1: Home shows departments
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -77,6 +77,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   expect('sent: 3 BAG at ₹2,000, factor 50', pol && pol.uom_code === 'BAG' && Number(pol.factor) === 50 && Number(pol.qty) === 3 && Number(pol.rate) === 2000);
   expect('the order shows 3 BAG = 150 KGS', (await text()).includes('3 BAG') && (await text()).includes('= 150 KGS'));
 
+  approvePending(pol.purchase_order_id);   // Drop 24: someone else approves
   // ---------- 3. The storekeeper receives bags
   await as('kumar@demo.in');
   await tile('Receive goods');

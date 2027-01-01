@@ -173,7 +173,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r)); 
   await as('priya@demo.in', '583920'); await tile('Rate contracts');
   await p.click('main .btn:has-text("New")'); await wait(800);
   await p.selectOption('#ct_v', { label: 'Cochin Chemicals' }); await p.fill('#ct_to', new Date(Date.now() + 180 * 864e5).toISOString().slice(0, 10));
-  await p.selectOption('main select:not([id])', { label: 'Resin · In stock 5' }); await wait(300);
+  await p.selectOption('main select.ifsel', { label: 'Resin · In stock 5' }); await wait(300);
   await p.fill('#ctlines .line input >> nth=0', '185'); await p.dispatchEvent('#ctlines .line input >> nth=0', 'input');
   await p.fill('#ctlines .line input >> nth=2', '500'); await p.dispatchEvent('#ctlines .line input >> nth=2', 'input');
   await p.click('main .btn:has-text("Save")'); await wait(900);

@@ -1,6 +1,6 @@
 // Drop 19.34 on screen, phone width, Malayalam: an approved purchase order of 10 racks at ₹300 from Kochi Metals; Order again opens a
 // new draft to the same vendor with 10 racks at ₹300; the storekeeper, who cannot make orders, does not see it.
-const { signInAs, party } = require('./lib.js');
+const { signInAs, party, approvedPo } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -14,7 +14,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500, base_uom: 'NOS', tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
   const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1934F1Z1', phone: '9847019341', customer: false, vendor: true }), pexec), 'v').party;
   ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, lines: [{ item_id: it.id, qty: 10, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
   ok(api('user.language', { lang: 'ml' }, pexec), 'ml');
 
   const b = await chromium.launch();

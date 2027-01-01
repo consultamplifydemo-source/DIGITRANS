@@ -1,6 +1,6 @@
 // Drop 17.12 on screen, phone width, Malayalam: GSTR-3B › set-off shows the card Interest on credit held back (rule 37) with the
 // bill, the days and the interest; Use this puts the figure in the interest box and the challan amount follows; nothing overflows.
-const { signInAs, addUser, party } = require('./lib.js');
+const { signInAs, addUser, party, approvedPo } = require('./lib.js');
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const OUT = process.env.SHOTS || __dirname;
@@ -20,7 +20,7 @@ const ok = (r, w) => { if (!r.ok) throw new Error(w + ' ' + JSON.stringify(r).sl
   const it = ok(api('items.save', { name: 'Steel rack', hsn_sac: '7326', rate: 500, base_uom: 'NOS', tax_code_id: g18 }, dt), 'item').item; ok(api('items.verifyTax', { id: it.id, version: it.version }, acct), 'v');
   const V = ok(api('parties.save', party({ name: 'Kochi Metals', gstin: '32AAACK1234F1Z1', phone: '9847001713', customer: false, vendor: true }), pexec), 'v').party;
   ok(api('parties.verify', { id: V.id, version: Store.get('mdm.party', V.id).version }, acc), 'verify');
-  const po = ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order;
+  const po = approvedPo(ok(api('po.submit', { id: ok(api('po.save', { vendorPartyId: V.id, expected_date: today, lines: [{ item_id: it.id, qty: 100, rate: 300 }] }, pexec), 'po').order.id }, pexec), 'submit').order, pexec);
   ok(api('grn.create', { poId: po.id, lines: po.lines.map(l => ({ poLineId: l.id, qty: l.qty })) }, store), 'grn');
   ok(api('pbills.create', { poId: po.id, vendor_bill_no: 'KM-1713', vendor_bill_date: today, vendor_gstin: '32AAACK1234F1Z1', lines: [{ poLineId: po.lines[0].id, qty: 100, rate: 300 }] }, acct), 'bill');
   const oi = Store.find('fin.open_item', o => o.side === 'payable' && o.kind === 'bill' && /KM-1713/.test(o.document_no))[0];

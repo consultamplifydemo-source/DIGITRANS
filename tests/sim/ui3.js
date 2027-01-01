@@ -31,7 +31,7 @@ const OUT = process.env.SHOTS || __dirname;
   await p.click('header .iconbtn >> nth=0'); await p.waitForTimeout(400);
   await toTile(p, 'Item'); await p.click('.tile:has(span:text-is("Item"))'); await p.waitForTimeout(400);
   await p.click('button:has-text("New")'); await p.waitForTimeout(500);
-  await p.fill('#t_name', 'Steel bolt M8'); await p.fill('#t_hsn', '7318'); await p.selectOption('#t_tax', { label: 'GST 18%' }); if (await p.$('#t_rate')) await p.fill('#t_rate', '12');
+  await p.fill('#t_name', 'Steel bolt M8'); await p.fill('#t_hsn', '7318'); await p.selectOption('#t_tax', { label: 'GST 18%' }); if (await p.$('#t_rate')) await p.fill('#t_rate', '12'); await p.selectOption('#t_cat', { label: 'General goods' });
   await p.click('main .btn:has-text("Save")'); await p.waitForTimeout(800);
   await p.fill('#o_qty', '50'); await p.fill('#o_cost', '6.5'); await p.click('button[onclick="openingStock()"]'); await p.waitForTimeout(800);
   await p.screenshot({ path: path.join(OUT, 'd3-5-item.png'), fullPage: true });
